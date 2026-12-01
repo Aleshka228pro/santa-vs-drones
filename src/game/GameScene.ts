@@ -499,7 +499,7 @@ export class GameScene extends Phaser.Scene {
     const nextLevel = this.giftLauncher.level + 1;
     const ricochetBonus = nextLevel === GIFT_LAUNCHER_RICOCHET_LEVEL || nextLevel === GIFT_LAUNCHER_MAX_LEVEL ?
       ', +1 рикошет' : '';
-    return `Подаркомёт: скорострельность +5%${ricochetBonus}\nУровень ${this.giftLauncher.level} → ${nextLevel}/${GIFT_LAUNCHER_MAX_LEVEL}`;
+    return `Подаркомёт: скорострельность +7%${ricochetBonus}\nУровень ${this.giftLauncher.level} → ${nextLevel}/${GIFT_LAUNCHER_MAX_LEVEL}`;
   }
 
   private snowflakeUpgradeLabel(): string {
