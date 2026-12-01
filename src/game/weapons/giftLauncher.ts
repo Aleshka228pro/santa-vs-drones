@@ -61,7 +61,8 @@ export class GiftLauncher {
     this.gifts.push({
       view, vx: (dx / length) * GIFT_SPEED, vy: (dy / length) * GIFT_SPEED,
       remainingMs: GIFT_LIFETIME_MS,
-      ricochetsLeft: this.level >= GIFT_LAUNCHER_RICOCHET_LEVEL ? 1 : 0,
+      ricochetsLeft: Number(this.level >= GIFT_LAUNCHER_RICOCHET_LEVEL) +
+        Number(this.level >= GIFT_LAUNCHER_MAX_LEVEL),
     });
     this.fireTimer = this.delayMs(fireRateMultiplier);
   }
