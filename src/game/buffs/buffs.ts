@@ -11,7 +11,7 @@ const BUFF_SPAWN_MARGIN = 50;
 const SHIELD_DURATION_MS = 10000;
 const RAPID_FIRE_DURATION_MS = 5000;
 const RAPID_FIRE_MULTIPLIER = 1.5;
-const BUFF_TYPES = ['heal', 'shield', 'rapid'] as const;
+const BUFF_TYPES = ['heal', 'shield', 'rapid', 'magnet'] as const;
 
 type BuffType = typeof BUFF_TYPES[number];
 type Buff = { view: Phaser.GameObjects.Container; type: BuffType; expiresAtMs: number };
@@ -32,8 +32,10 @@ export class Buffs {
     }
   }
 
-  collect(elapsedMs: number, player: Phaser.GameObjects.Image, health: number, maxHealth: number): { health: number; rapidStarted: boolean } {
+  collect(elapsedMs: number, player: Phaser.GameObjects.Image, health: number, maxHealth: number):
+    { health: number; rapidStarted: boolean; magnetCollected: boolean } {
     let rapidStarted = false;
+    let magnetCollected = false;
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const buff = this.pickups[i];
       if (elapsedMs >= buff.expiresAtMs) {
@@ -53,10 +55,11 @@ export class Buffs {
         this.rapidFireUntilMs = elapsedMs + RAPID_FIRE_DURATION_MS;
         rapidStarted = true;
       }
+      if (buff.type === 'magnet') magnetCollected = true;
       buff.view.destroy();
       this.pickups.splice(i, 1);
     }
-    return { health, rapidStarted };
+    return { health, rapidStarted, magnetCollected };
   }
 
   absorbHit(elapsedMs: number): boolean {
@@ -94,7 +97,7 @@ export class Buffs {
     const maxY = Math.min(WORLD_HEIGHT - BUFF_SPAWN_MARGIN, Math.floor(bounds.bottom - BUFF_SPAWN_MARGIN));
     if (minX > maxX || minY > maxY) return;
 
-    const available: BuffType[] = health < maxHealth ? [...BUFF_TYPES] : ['shield', 'rapid'];
+    const available: BuffType[] = health < maxHealth ? [...BUFF_TYPES] : ['shield', 'rapid', 'magnet'];
     const type = available[Phaser.Math.Between(0, available.length - 1)];
     let x = minX;
     let y = minY;
@@ -104,8 +107,9 @@ export class Buffs {
       if (Phaser.Math.Distance.Between(x, y, player.x, player.y) >= 90) break;
     }
 
-    const color = type === 'heal' ? 0x37ad6b : type === 'shield' ? 0x4a9fce : 0xe9a842;
-    const symbol = type === 'heal' ? '+' : type === 'shield' ? '◆' : '⚡';
+    const color = type === 'heal' ? 0x37ad6b : type === 'shield' ? 0x4a9fce :
+      type === 'rapid' ? 0xe9a842 : 0x9a67cb;
+    const symbol = type === 'heal' ? '+' : type === 'shield' ? '◆' : type === 'rapid' ? '⚡' : '🧲';
     const icon = scene.add.circle(0, 0, BUFF_RADIUS, color).setStrokeStyle(3, 0xffffff);
     const label = scene.add.text(0, 0, symbol, {
       fontFamily: 'Arial', fontSize: '24px', fontStyle: 'bold', color: '#ffffff',

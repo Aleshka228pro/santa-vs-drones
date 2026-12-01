@@ -20,6 +20,7 @@ const SPAWN_ACCELERATION = 220;
 const EXTRA_DRONE_AFTER_MS = 75_000;
 const SANTA_SPRITE_WIDTH = 96;
 const SANTA_SPRITE_HEIGHT = 96;
+const BACKGROUND_STARS = 340;
 type Coin = { view: Phaser.GameObjects.Arc };
 
 function setHudText(element: HTMLElement, value: string): void {
@@ -191,7 +192,12 @@ export class GameScene extends Phaser.Scene {
       this.giftLauncher.shortenFireTimer(fireRateMultiplier);
       this.snowflake.shortenFireTimer(fireRateMultiplier);
     }
+    if (collected.magnetCollected) this.collectAllCoins();
     this.refreshHud();
+    if (this.upgradeOpen) {
+      this.refreshPlayerEffects();
+      return;
+    }
     this.checkPlayerHits();
     if (this.gameOver) return;
     this.collectCoins();
@@ -200,7 +206,7 @@ export class GameScene extends Phaser.Scene {
 
   private drawBackground(): void {
     this.add.rectangle(WORLD_WIDTH / 2, WORLD_HEIGHT / 2, WORLD_WIDTH, WORLD_HEIGHT, 0x10233d);
-    for (let i = 0; i < 170; i++) {
+    for (let i = 0; i < BACKGROUND_STARS; i++) {
       const x = (i * 173 + 41) % WORLD_WIDTH;
       const y = (i * 97 + 23) % WORLD_HEIGHT;
       this.add.circle(x, y, i % 4 === 0 ? 2 : 1, 0xb8d7ed, 0.48);
@@ -263,6 +269,7 @@ export class GameScene extends Phaser.Scene {
     const seconds = Math.floor(this.survivedMs / 1000);
     const points = this.currentPoints();
     const needed = this.xpNeeded();
+    const visibleXp = Math.min(this.xp, needed);
     setHudText(this.heartsDisplay, '♥'.repeat(this.health) + '♡'.repeat(MAX_HEALTH - this.health));
     const healthLabel = `Здоровье: ${this.health} из ${MAX_HEALTH}`;
     if (this.heartsDisplay.getAttribute('aria-label') !== healthLabel) this.heartsDisplay.setAttribute('aria-label', healthLabel);
@@ -295,10 +302,10 @@ export class GameScene extends Phaser.Scene {
     }
     setHudText(this.snowflakeLevelDisplay, snowflakeEquipped ? String(this.snowflake.level) : '');
     setHudText(this.levelDisplay, `Уровень ${this.level}`);
-    setHudText(this.xpText, `Опыт ${this.xp}/${needed}`);
-    const xpWidth = `${(this.xp / needed) * 100}%`;
+    setHudText(this.xpText, `Опыт ${visibleXp}/${needed}`);
+    const xpWidth = `${(visibleXp / needed) * 100}%`;
     if (this.xpFill.style.width !== xpWidth) this.xpFill.style.width = xpWidth;
-    if (this.xpTrack.getAttribute('aria-valuenow') !== String(this.xp)) this.xpTrack.setAttribute('aria-valuenow', String(this.xp));
+    if (this.xpTrack.getAttribute('aria-valuenow') !== String(visibleXp)) this.xpTrack.setAttribute('aria-valuenow', String(visibleXp));
     if (this.xpTrack.getAttribute('aria-valuemax') !== String(needed)) this.xpTrack.setAttribute('aria-valuemax', String(needed));
   }
 
@@ -341,7 +348,7 @@ export class GameScene extends Phaser.Scene {
     this.showMenu(
       'Дед Мороз против дронов',
       'WASD — летать. На телефоне коснись игрового поля в любом месте и веди палец. P или кнопка — пауза. Подаркомёт сам стреляет в ближайшего дрона.\n' +
-      'Уклоняйся, собирай монеты для опыта и усиления: + лечит, ◆ даёт щит, ⚡ ускоряет стрельбу. Выбери снежинку при повышении уровня: она стреляет в сторону движения.',
+      'Уклоняйся, собирай монеты для опыта и усиления: + лечит, ◆ даёт щит, ⚡ ускоряет стрельбу, 🧲 собирает все монеты. Выбери снежинку при повышении уровня: она стреляет в сторону движения.',
       'Начать игру',
       () => this.startGame(),
     );
@@ -437,17 +444,28 @@ export class GameScene extends Phaser.Scene {
       this.coins.splice(i, 1);
       this.totalCoins++;
       this.xp++;
-      if (this.xp >= this.xpNeeded()) {
-        this.xp -= this.xpNeeded();
-        this.level++;
-        this.refreshHud();
-        if (this.giftLauncher.canUpgrade || this.snowflake.canUpgrade) {
-          this.showUpgradeMenu();
-          break;
-        }
-      }
-      this.refreshHud();
+      this.processLevelUps();
+      if (this.upgradeOpen) break;
     }
+  }
+
+  private collectAllCoins(): void {
+    const count = this.coins.length;
+    if (count === 0) return;
+    for (const coin of this.coins) coin.view.destroy();
+    this.coins = [];
+    this.totalCoins += count;
+    this.xp += count;
+    this.processLevelUps();
+  }
+
+  private processLevelUps(): void {
+    while (!this.upgradeOpen && this.xp >= this.xpNeeded()) {
+      this.xp -= this.xpNeeded();
+      this.level++;
+      if (this.giftLauncher.canUpgrade || this.snowflake.canUpgrade) this.showUpgradeMenu();
+    }
+    this.refreshHud();
   }
 
   private showUpgradeMenu(): void {
@@ -499,7 +517,7 @@ export class GameScene extends Phaser.Scene {
     this.upgradeOpen = false;
     this.upgradeChoices = [];
     this.removeOverlay();
-    this.refreshHud();
+    this.processLevelUps();
   }
 
   private endGame(): void {
