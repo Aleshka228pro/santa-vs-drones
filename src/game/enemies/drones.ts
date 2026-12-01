@@ -11,6 +11,7 @@ const MAX_DRONES = 70;
 const DRONE_SPRITE_WIDTH = 54;
 const DRONE_SPRITE_HEIGHT = 54;
 const FAST_DRONE_SPEED_MULTIPLIER = 3;
+const FAST_DRONE_SPRITE_SCALE = 1.3;
 
 export type Drone = { view: Phaser.GameObjects.Image; speed: number; health: number };
 
@@ -26,7 +27,8 @@ export function spawnDrone(
   const spawnX = Phaser.Math.Clamp(x, 24, WORLD_WIDTH - 24);
   const spawnY = Phaser.Math.Clamp(y, 24, WORLD_HEIGHT - 24);
   const view = scene.add.image(spawnX, spawnY, fast ? 'drone-fast' : 'drone');
-  view.setDisplaySize(DRONE_SPRITE_WIDTH, DRONE_SPRITE_HEIGHT);
+  const spriteScale = fast ? FAST_DRONE_SPRITE_SCALE : 1;
+  view.setDisplaySize(DRONE_SPRITE_WIDTH * spriteScale, DRONE_SPRITE_HEIGHT * spriteScale);
   const baseSpeed = 95 + Math.min(100, survivedMs / 1000);
   drones.push({ view, speed: baseSpeed * (fast ? FAST_DRONE_SPEED_MULTIPLIER : 1), health: DRONE_MAX_HEALTH });
 }
