@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { GAME_BALANCE } from '../balance';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
 export const DRONE_RADIUS = 18;
@@ -37,7 +38,7 @@ export function spawnDrone(
   const view = scene.add.image(spawnX, spawnY, heavy ? 'drone-heavy' : fast ? 'drone-fast' : 'drone');
   const spriteScale = heavy ? HEAVY_DRONE_SPRITE_SCALE : fast ? FAST_DRONE_SPRITE_SCALE : 1;
   view.setDisplaySize(DRONE_SPRITE_WIDTH * spriteScale, DRONE_SPRITE_HEIGHT * spriteScale);
-  const baseSpeed = 95 + Math.min(100, survivedMs / 1000);
+  const baseSpeed = GAME_BALANCE.droneBaseSpeed + Math.min(100, survivedMs / 1000);
   drones.push({
     view,
     speed: baseSpeed * (fast ? FAST_DRONE_SPEED_MULTIPLIER : 1),

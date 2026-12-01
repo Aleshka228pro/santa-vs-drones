@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { GAME_BALANCE } from './balance';
 import { Buffs } from './buffs/buffs';
 import { moveDrones, spawnDrone, type Drone } from './enemies/drones';
 import { TouchControls } from './input/touchControls';
@@ -7,7 +8,6 @@ import { GiftLauncher, GIFT_LAUNCHER_MAX_LEVEL, GIFT_LAUNCHER_RICOCHET_LEVEL, pr
 import { Snowflake, SNOWFLAKE_MAX_LEVEL } from './weapons/snowflake';
 import { MAX_HEALTH, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from './world';
 
-const PLAYER_SPEED = 290;
 const HIT_COOLDOWN_MS = 1000;
 const FIRST_LEVEL_XP = 5;
 const XP_INCREASE_PER_LEVEL = 2;
@@ -15,7 +15,6 @@ const KILL_POINTS = 10;
 const TIME_POINTS_PER_SECOND = 1;
 const BEST_SCORE_STORAGE_KEY = 'santa-vs-drones-best-score';
 const INITIAL_DRONES = 4;
-const START_SPAWN_INTERVAL_MS = 1000;
 const MIN_SPAWN_INTERVAL_MS = 450;
 const SPAWN_ACCELERATION = 220;
 const EXTRA_DRONE_AFTER_MS = 75_000;
@@ -107,7 +106,7 @@ export class GameScene extends Phaser.Scene {
     this.level = 1;
     this.xp = 0;
     this.survivedMs = 0;
-    this.spawnTimer = START_SPAWN_INTERVAL_MS;
+    this.spawnTimer = GAME_BALANCE.normalDroneSpawnIntervalMs;
     this.fastDroneSpawnTimer = FAST_DRONE_START_MS;
     this.heavyDroneSpawnTimer = HEAVY_DRONE_START_MS;
     this.lastHitAt = -HIT_COOLDOWN_MS;
@@ -191,7 +190,7 @@ export class GameScene extends Phaser.Scene {
       const waveSize = this.survivedMs >= EXTRA_DRONE_AFTER_MS ? 2 : 1;
       for (let i = 0; i < waveSize; i++) spawnDrone(this, this.drones, this.survivedMs);
       this.spawnTimer = Math.max(MIN_SPAWN_INTERVAL_MS,
-        START_SPAWN_INTERVAL_MS - this.survivedMs / SPAWN_ACCELERATION);
+        GAME_BALANCE.normalDroneSpawnIntervalMs - this.survivedMs / SPAWN_ACCELERATION);
     }
     this.fastDroneSpawnTimer -= step;
     if (this.fastDroneSpawnTimer <= 0) {
@@ -447,8 +446,8 @@ export class GameScene extends Phaser.Scene {
       const movementLength = Math.hypot(dx, dy);
       this.movementDirection.x = dx / movementLength;
       this.movementDirection.y = dy / movementLength;
-      this.player.x += dx * PLAYER_SPEED * seconds;
-      this.player.y += dy * PLAYER_SPEED * seconds;
+      this.player.x += dx * GAME_BALANCE.playerSpeed * seconds;
+      this.player.y += dy * GAME_BALANCE.playerSpeed * seconds;
     }
     this.player.x = Phaser.Math.Clamp(this.player.x, 30, WORLD_WIDTH - 30);
     this.player.y = Phaser.Math.Clamp(this.player.y, 40, WORLD_HEIGHT - 30);
