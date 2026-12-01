@@ -277,8 +277,23 @@ export class GameScene extends Phaser.Scene {
     if (shieldActive) setHudText(this.shieldSecondsDisplay, String(this.buffs.shieldSeconds(this.survivedMs)));
     if (rapidActive) setHudText(this.rapidSecondsDisplay, String(this.buffs.rapidSeconds(this.survivedMs)));
     setHudText(this.giftLauncherLevelDisplay, String(this.giftLauncher.level));
-    this.snowflakeSlot.classList.toggle('equipped', this.snowflake.level > 0);
-    setHudText(this.snowflakeLevelDisplay, this.snowflake.level > 0 ? String(this.snowflake.level) : '');
+    const snowflakeEquipped = this.snowflake.level > 0;
+    if (this.snowflakeSlot.classList.contains('equipped') !== snowflakeEquipped) {
+      this.snowflakeSlot.classList.toggle('equipped', snowflakeEquipped);
+      if (snowflakeEquipped) {
+        const icon = document.createElement('img');
+        icon.src = './images/snowflake.png';
+        icon.alt = '';
+        this.snowflakeSlot.prepend(icon);
+        this.snowflakeSlot.title = 'Снежинка';
+        this.snowflakeSlot.setAttribute('aria-label', 'Снежинка');
+      } else {
+        this.snowflakeSlot.querySelector('img')?.remove();
+        this.snowflakeSlot.removeAttribute('title');
+        this.snowflakeSlot.setAttribute('aria-label', 'Свободный слот оружия');
+      }
+    }
+    setHudText(this.snowflakeLevelDisplay, snowflakeEquipped ? String(this.snowflake.level) : '');
     setHudText(this.levelDisplay, `Уровень ${this.level}`);
     setHudText(this.xpText, `Опыт ${this.xp}/${needed}`);
     const xpWidth = `${(this.xp / needed) * 100}%`;
