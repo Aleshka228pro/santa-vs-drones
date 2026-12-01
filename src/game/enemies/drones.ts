@@ -3,6 +3,7 @@ import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
 export const DRONE_RADIUS = 18;
 export const DRONE_MAX_HEALTH = 10;
+export const FAST_DRONE_MAX_HEALTH = 5;
 export const HEAVY_DRONE_MAX_HEALTH = 25;
 
 const DRONE_SEPARATION_PADDING = 8;
@@ -37,7 +38,7 @@ export function spawnDrone(
   drones.push({
     view,
     speed: baseSpeed * (fast ? FAST_DRONE_SPEED_MULTIPLIER : 1),
-    health: heavy ? HEAVY_DRONE_MAX_HEALTH : DRONE_MAX_HEALTH,
+    health: heavy ? HEAVY_DRONE_MAX_HEALTH : fast ? FAST_DRONE_MAX_HEALTH : DRONE_MAX_HEALTH,
     radius: heavy ? DRONE_RADIUS * HEAVY_DRONE_SPRITE_SCALE : DRONE_RADIUS,
   });
 }
