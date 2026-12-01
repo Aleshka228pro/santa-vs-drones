@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { closestDrone, damageDrone, destroyDrone, DRONE_RADIUS, type Drone } from '../enemies/drones';
+import { closestDrone, damageDrone, DRONE_RADIUS, type Drone } from '../enemies/drones';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
 const GIFT_SPEED = 560;
@@ -104,7 +104,7 @@ export class GiftLauncher {
         if (damageDrone(drone, GIFT_DAMAGE)) {
           const x = drone.view.x;
           const y = drone.view.y;
-          destroyDrone(drone);
+          drone.view.destroy();
           drones.splice(j, 1);
           if (gift.ricochetsLeft > 0) {
             gift.ricochetsLeft--;

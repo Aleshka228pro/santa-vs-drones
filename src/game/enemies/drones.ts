@@ -10,10 +10,9 @@ const DRONE_SEPARATION_PASSES = 3;
 const MAX_DRONES = 70;
 const DRONE_SPRITE_WIDTH = 54;
 const DRONE_SPRITE_HEIGHT = 54;
-const FAST_DRONE_SPEED_MULTIPLIER = 2;
-const FAST_DRONE_GLOW_RADIUS = 34;
+const FAST_DRONE_SPEED_MULTIPLIER = 3;
 
-export type Drone = { view: Phaser.GameObjects.Image; speed: number; health: number; glow?: Phaser.GameObjects.Arc };
+export type Drone = { view: Phaser.GameObjects.Image; speed: number; health: number };
 
 export function spawnDrone(
   scene: Phaser.Scene, drones: Drone[], survivedMs: number, side = Phaser.Math.Between(0, 3), fast = false,
@@ -26,18 +25,10 @@ export function spawnDrone(
     Phaser.Math.Between(viewBounds.top + 30, viewBounds.bottom - 30);
   const spawnX = Phaser.Math.Clamp(x, 24, WORLD_WIDTH - 24);
   const spawnY = Phaser.Math.Clamp(y, 24, WORLD_HEIGHT - 24);
-  const view = scene.add.image(spawnX, spawnY, 'drone');
+  const view = scene.add.image(spawnX, spawnY, fast ? 'drone-fast' : 'drone');
   view.setDisplaySize(DRONE_SPRITE_WIDTH, DRONE_SPRITE_HEIGHT);
-  const glow = fast ? scene.add.circle(spawnX, spawnY, FAST_DRONE_GLOW_RADIUS, 0xff3333, 0.3)
-    .setStrokeStyle(3, 0xff5555, 0.9).setDepth(1) : undefined;
-  if (fast) view.setTint(0xff9999).setDepth(2);
   const baseSpeed = 95 + Math.min(100, survivedMs / 1000);
-  drones.push({ view, glow, speed: baseSpeed * (fast ? FAST_DRONE_SPEED_MULTIPLIER : 1), health: DRONE_MAX_HEALTH });
-}
-
-export function destroyDrone(drone: Drone): void {
-  drone.view.destroy();
-  drone.glow?.destroy();
+  drones.push({ view, speed: baseSpeed * (fast ? FAST_DRONE_SPEED_MULTIPLIER : 1), health: DRONE_MAX_HEALTH });
 }
 
 export function damageDrone(drone: Drone, damage: number): boolean {
@@ -56,7 +47,6 @@ export function moveDrones(drones: Drone[], player: Phaser.GameObjects.Image, se
     drone.view.y += (dy / length) * drone.speed * seconds;
   }
   separateDrones(drones);
-  for (const drone of drones) drone.glow?.setPosition(drone.view.x, drone.view.y);
 }
 
 function separateDrones(drones: Drone[]): void {
