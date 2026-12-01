@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { damageDrone, DRONE_RADIUS, type Drone } from '../enemies/drones';
+import { damageDrone, destroyDrone, DRONE_RADIUS, type Drone } from '../enemies/drones';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
 const SNOWFLAKE_DAMAGE = 5;
@@ -91,7 +91,7 @@ export class Snowflake {
         if (damageDrone(drone, damage)) {
           const x = drone.view.x;
           const y = drone.view.y;
-          drone.view.destroy();
+          destroyDrone(drone);
           drones.splice(j, 1);
           onKill(x, y);
         }

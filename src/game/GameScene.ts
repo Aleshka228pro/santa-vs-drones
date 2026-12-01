@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { Buffs } from './buffs/buffs';
-import { DRONE_RADIUS, moveDrones, spawnDrone, type Drone } from './enemies/drones';
+import { destroyDrone, DRONE_RADIUS, moveDrones, spawnDrone, type Drone } from './enemies/drones';
 import { TouchControls } from './input/touchControls';
 import { GiftLauncher, GIFT_LAUNCHER_MAX_LEVEL, GIFT_LAUNCHER_RICOCHET_LEVEL, preloadGifts } from './weapons/giftLauncher';
 import { Snowflake, SNOWFLAKE_MAX_LEVEL } from './weapons/snowflake';
@@ -18,6 +18,9 @@ const START_SPAWN_INTERVAL_MS = 1000;
 const MIN_SPAWN_INTERVAL_MS = 450;
 const SPAWN_ACCELERATION = 220;
 const EXTRA_DRONE_AFTER_MS = 75_000;
+const FAST_DRONE_START_MS = 20_000;
+const FAST_DRONE_MIN_INTERVAL_MS = 4_000;
+const FAST_DRONE_MAX_INTERVAL_MS = 8_000;
 const SANTA_SPRITE_WIDTH = 96;
 const SANTA_SPRITE_HEIGHT = 96;
 const BACKGROUND_STARS = 340;
@@ -66,6 +69,7 @@ export class GameScene extends Phaser.Scene {
   private xp = 0;
   private survivedMs = 0;
   private spawnTimer = 0;
+  private fastDroneSpawnTimer = 0;
   private lastHitAt = -HIT_COOLDOWN_MS;
   private gameOver = false;
   private upgradeOpen = false;
@@ -94,6 +98,7 @@ export class GameScene extends Phaser.Scene {
     this.xp = 0;
     this.survivedMs = 0;
     this.spawnTimer = START_SPAWN_INTERVAL_MS;
+    this.fastDroneSpawnTimer = FAST_DRONE_START_MS;
     this.lastHitAt = -HIT_COOLDOWN_MS;
     this.gameOver = false;
     this.upgradeOpen = false;
@@ -172,6 +177,11 @@ export class GameScene extends Phaser.Scene {
       for (let i = 0; i < waveSize; i++) spawnDrone(this, this.drones, this.survivedMs);
       this.spawnTimer = Math.max(MIN_SPAWN_INTERVAL_MS,
         START_SPAWN_INTERVAL_MS - this.survivedMs / SPAWN_ACCELERATION);
+    }
+    this.fastDroneSpawnTimer -= step;
+    if (this.fastDroneSpawnTimer <= 0) {
+      spawnDrone(this, this.drones, this.survivedMs, Phaser.Math.Between(0, 3), true);
+      this.fastDroneSpawnTimer = Phaser.Math.Between(FAST_DRONE_MIN_INTERVAL_MS, FAST_DRONE_MAX_INTERVAL_MS);
     }
     this.giftLauncher.tryFire(this, step, this.player, this.drones, this.buffs.fireRateMultiplier(this.survivedMs));
     this.snowflake.tryFire(this, step, this.player, this.movementDirection, this.buffs.fireRateMultiplier(this.survivedMs));
@@ -418,7 +428,7 @@ export class GameScene extends Phaser.Scene {
     for (let i = this.drones.length - 1; i >= 0; i--) {
       const drone = this.drones[i];
       if (Phaser.Math.Distance.Between(this.player.x, this.player.y, drone.view.x, drone.view.y) > PLAYER_RADIUS + DRONE_RADIUS) continue;
-      drone.view.destroy();
+      destroyDrone(drone);
       this.drones.splice(i, 1);
       if (!this.buffs.absorbHit(this.survivedMs)) {
         this.health--;
