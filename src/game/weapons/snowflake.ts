@@ -79,7 +79,7 @@ export class Snowflake {
     }
   }
 
-  checkHits(drones: Drone[], onKill: (x: number, y: number) => void): void {
+  checkHits(drones: Drone[], onKill: (x: number, y: number, xpReward: number) => void): void {
     const damage = SNOWFLAKE_DAMAGE * (this.level >= 7 ? SNOWFLAKE_DAMAGE_BONUS : 1);
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const shot = this.shots[i];
@@ -93,7 +93,7 @@ export class Snowflake {
           const y = drone.view.y;
           drone.view.destroy();
           drones.splice(j, 1);
-          onKill(x, y);
+          onKill(x, y, drone.xpReward);
         }
         shot.hitsLeft--;
         if (shot.hitsLeft === 0) {

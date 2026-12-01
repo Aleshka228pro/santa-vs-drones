@@ -10,9 +10,7 @@ import { MAX_HEALTH, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from './world';
 const PLAYER_SPEED = 290;
 const HIT_COOLDOWN_MS = 1000;
 const FIRST_LEVEL_XP = 5;
-const XP_EARLY_INCREASE = 2;
-const XP_LATE_INCREASE = 3;
-const XP_EARLY_INCREMENTS = 10;
+const XP_INCREASE_PER_LEVEL = 2;
 const KILL_POINTS = 10;
 const TIME_POINTS_PER_SECOND = 1;
 const BEST_SCORE_STORAGE_KEY = 'santa-vs-drones-best-score';
@@ -30,7 +28,7 @@ const HEAVY_DRONE_MAX_INTERVAL_MS = 18_000;
 const SANTA_SPRITE_WIDTH = 96;
 const SANTA_SPRITE_HEIGHT = 96;
 const BACKGROUND_STARS = 340;
-type Coin = { view: Phaser.GameObjects.Arc };
+type Coin = { view: Phaser.GameObjects.Arc; xpReward: number; radius: number };
 
 function setHudText(element: HTMLElement, value: string): void {
   if (element.textContent !== value) element.textContent = value;
@@ -212,8 +210,8 @@ export class GameScene extends Phaser.Scene {
     moveDrones(this.drones, this.player, step / 1000);
     this.giftLauncher.move(step, this.drones);
     this.snowflake.move(step);
-    const onKill = (x: number, y: number): void => {
-      this.dropCoin(x, y);
+    const onKill = (x: number, y: number, xpReward: number): void => {
+      this.dropCoin(x, y, xpReward);
       this.score++;
       this.refreshHud();
     };
@@ -287,9 +285,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private xpNeeded(): number {
-    const earlyIncrements = Math.min(this.level - 1, XP_EARLY_INCREMENTS);
-    const lateIncrements = Math.max(0, this.level - 1 - XP_EARLY_INCREMENTS);
-    return FIRST_LEVEL_XP + earlyIncrements * XP_EARLY_INCREASE + lateIncrements * XP_LATE_INCREASE;
+    return FIRST_LEVEL_XP + (this.level - 1) * XP_INCREASE_PER_LEVEL;
   }
 
   private currentPoints(): number {
@@ -487,20 +483,23 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private dropCoin(x: number, y: number): void {
-    const view = this.add.circle(x, Phaser.Math.Clamp(y, 24, WORLD_HEIGHT - 24), 9, 0xffcf52);
-    view.setStrokeStyle(2, 0xffedac);
-    this.coins.push({ view });
+  private dropCoin(x: number, y: number, xpReward: number): void {
+    const radius = xpReward >= 10 ? 15 : xpReward >= 3 ? 12 : 9;
+    const color = xpReward >= 10 ? 0x7acff0 : xpReward >= 3 ? 0xffa94f : 0xffcf52;
+    const stroke = xpReward >= 10 ? 0xc7efff : xpReward >= 3 ? 0xffd69a : 0xffedac;
+    const view = this.add.circle(x, Phaser.Math.Clamp(y, radius, WORLD_HEIGHT - radius), radius, color);
+    view.setStrokeStyle(2, stroke);
+    this.coins.push({ view, xpReward, radius });
   }
 
   private collectCoins(): void {
     for (let i = this.coins.length - 1; i >= 0; i--) {
       const coin = this.coins[i];
-      if (Phaser.Math.Distance.Between(this.player.x, this.player.y, coin.view.x, coin.view.y) > PLAYER_RADIUS + 12) continue;
+      if (Phaser.Math.Distance.Between(this.player.x, this.player.y, coin.view.x, coin.view.y) > PLAYER_RADIUS + coin.radius + 3) continue;
       coin.view.destroy();
       this.coins.splice(i, 1);
       this.totalCoins++;
-      this.xp++;
+      this.xp += coin.xpReward;
       this.processLevelUps();
       if (this.upgradeOpen) break;
     }
@@ -509,10 +508,11 @@ export class GameScene extends Phaser.Scene {
   private collectAllCoins(): void {
     const count = this.coins.length;
     if (count === 0) return;
+    const xpReward = this.coins.reduce((total, coin) => total + coin.xpReward, 0);
     for (const coin of this.coins) coin.view.destroy();
     this.coins = [];
     this.totalCoins += count;
-    this.xp += count;
+    this.xp += xpReward;
     this.processLevelUps();
   }
 

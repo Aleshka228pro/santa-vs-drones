@@ -55,7 +55,7 @@ export class Bomb {
     this.fireTimer = this.delayMs(fireRateMultiplier);
   }
 
-  update(scene: Phaser.Scene, deltaMs: number, drones: Drone[], onKill: (x: number, y: number) => void): void {
+  update(scene: Phaser.Scene, deltaMs: number, drones: Drone[], onKill: (x: number, y: number, xpReward: number) => void): void {
     for (let i = this.explosions.length - 1; i >= 0; i--) {
       const explosion = this.explosions[i];
       explosion.remainingMs -= deltaMs;
@@ -94,7 +94,7 @@ export class Bomb {
     }
   }
 
-  private explode(scene: Phaser.Scene, x: number, y: number, drones: Drone[], onKill: (x: number, y: number) => void): void {
+  private explode(scene: Phaser.Scene, x: number, y: number, drones: Drone[], onKill: (x: number, y: number, xpReward: number) => void): void {
     const areaLevels = Number(this.level >= 2) + Number(this.level >= 3) +
       Number(this.level >= 6) + Number(this.level >= 9);
     const radius = BOMB_BASE_RADIUS * AREA_BONUS ** areaLevels;
@@ -110,7 +110,7 @@ export class Bomb {
         const killY = drone.view.y;
         drone.view.destroy();
         drones.splice(i, 1);
-        onKill(killX, killY);
+        onKill(killX, killY, drone.xpReward);
       }
     }
   }

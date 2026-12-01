@@ -94,7 +94,7 @@ export class GiftLauncher {
     }
   }
 
-  checkHits(drones: Drone[], onKill: (x: number, y: number) => void): void {
+  checkHits(drones: Drone[], onKill: (x: number, y: number, xpReward: number) => void): void {
     for (let i = this.gifts.length - 1; i >= 0; i--) {
       const gift = this.gifts[i];
       for (let j = drones.length - 1; j >= 0; j--) {
@@ -114,7 +114,7 @@ export class GiftLauncher {
               ricocheted = true;
             }
           }
-          onKill(x, y);
+          onKill(x, y, drone.xpReward);
         }
         if (!ricocheted) {
           gift.view.destroy();

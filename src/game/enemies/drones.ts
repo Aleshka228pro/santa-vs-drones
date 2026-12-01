@@ -5,6 +5,9 @@ export const DRONE_RADIUS = 18;
 export const DRONE_MAX_HEALTH = 10;
 export const FAST_DRONE_MAX_HEALTH = 5;
 export const HEAVY_DRONE_MAX_HEALTH = 25;
+const DRONE_XP_REWARD = 1;
+const FAST_DRONE_XP_REWARD = 3;
+const HEAVY_DRONE_XP_REWARD = 10;
 
 const DRONE_SEPARATION_PADDING = 8;
 const DRONE_SEPARATION_PASSES = 3;
@@ -15,7 +18,7 @@ const FAST_DRONE_SPEED_MULTIPLIER = 3;
 const FAST_DRONE_SPRITE_SCALE = 1.3;
 const HEAVY_DRONE_SPRITE_SCALE = 1.6;
 
-export type Drone = { view: Phaser.GameObjects.Image; speed: number; health: number; radius: number };
+export type Drone = { view: Phaser.GameObjects.Image; speed: number; health: number; radius: number; xpReward: number };
 
 export function spawnDrone(
   scene: Phaser.Scene, drones: Drone[], survivedMs: number, side = Phaser.Math.Between(0, 3),
@@ -40,6 +43,7 @@ export function spawnDrone(
     speed: baseSpeed * (fast ? FAST_DRONE_SPEED_MULTIPLIER : 1),
     health: heavy ? HEAVY_DRONE_MAX_HEALTH : fast ? FAST_DRONE_MAX_HEALTH : DRONE_MAX_HEALTH,
     radius: heavy ? DRONE_RADIUS * HEAVY_DRONE_SPRITE_SCALE : DRONE_RADIUS,
+    xpReward: heavy ? HEAVY_DRONE_XP_REWARD : fast ? FAST_DRONE_XP_REWARD : DRONE_XP_REWARD,
   });
 }
 
