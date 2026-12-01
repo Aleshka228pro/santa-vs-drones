@@ -39,7 +39,6 @@ export class TouchControls {
     if (this.pointerId !== null || event.pointerType === 'mouse') return;
     if (event.target instanceof Element && event.target.closest('button, .game-overlay')) return;
     const bounds = this.field.getBoundingClientRect();
-    if (event.clientX > bounds.left + bounds.width * 0.6) return;
     event.preventDefault();
     this.pointerId = event.pointerId;
     this.startX = event.clientX;
