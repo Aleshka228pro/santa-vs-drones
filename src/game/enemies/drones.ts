@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
 export const DRONE_RADIUS = 18;
+export const DRONE_MAX_HEALTH = 10;
 
 const DRONE_SEPARATION_DISTANCE = 44;
 const DRONE_SEPARATION_DISTANCE_SQUARED = DRONE_SEPARATION_DISTANCE ** 2;
@@ -10,7 +11,7 @@ const MAX_DRONES = 70;
 const DRONE_SPRITE_WIDTH = 54;
 const DRONE_SPRITE_HEIGHT = 54;
 
-export type Drone = { view: Phaser.GameObjects.Image; speed: number };
+export type Drone = { view: Phaser.GameObjects.Image; speed: number; health: number };
 
 export function spawnDrone(
   scene: Phaser.Scene, drones: Drone[], survivedMs: number, side = Phaser.Math.Between(0, 3),
@@ -25,7 +26,12 @@ export function spawnDrone(
   const spawnY = Phaser.Math.Clamp(y, 24, WORLD_HEIGHT - 24);
   const view = scene.add.image(spawnX, spawnY, 'drone');
   view.setDisplaySize(DRONE_SPRITE_WIDTH, DRONE_SPRITE_HEIGHT);
-  drones.push({ view, speed: 95 + Math.min(100, survivedMs / 1000) });
+  drones.push({ view, speed: 95 + Math.min(100, survivedMs / 1000), health: DRONE_MAX_HEALTH });
+}
+
+export function damageDrone(drone: Drone, damage: number): boolean {
+  drone.health = Math.max(0, drone.health - damage);
+  return drone.health === 0;
 }
 
 export function moveDrones(drones: Drone[], player: Phaser.GameObjects.Image, seconds: number): void {

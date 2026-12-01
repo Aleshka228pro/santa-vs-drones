@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
-import { closestDrone, DRONE_RADIUS, type Drone } from '../enemies/drones';
+import { closestDrone, damageDrone, DRONE_RADIUS, type Drone } from '../enemies/drones';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
 const GIFT_SPEED = 560;
+const GIFT_DAMAGE = 10;
 const GIFT_LAUNCHER_BASE_DELAY_MS = 1100;
 const GIFT_LAUNCHER_RATE_PER_LEVEL = 1.05;
 export const GIFT_LAUNCHER_MAX_LEVEL = 10;
@@ -98,24 +99,26 @@ export class GiftLauncher {
       for (let j = drones.length - 1; j >= 0; j--) {
         const drone = drones[j];
         if (Phaser.Math.Distance.Between(gift.view.x, gift.view.y, drone.view.x, drone.view.y) > DRONE_RADIUS + 8) continue;
-        const x = drone.view.x;
-        const y = drone.view.y;
-        drone.view.destroy();
-        drones.splice(j, 1);
         let ricocheted = false;
-        if (gift.ricochetsLeft > 0) {
-          gift.ricochetsLeft--;
-          gift.target = closestDrone(drones, gift.view.x, gift.view.y);
-          if (gift.target) {
-            gift.remainingMs = GIFT_LIFETIME_MS;
-            ricocheted = true;
+        if (damageDrone(drone, GIFT_DAMAGE)) {
+          const x = drone.view.x;
+          const y = drone.view.y;
+          drone.view.destroy();
+          drones.splice(j, 1);
+          if (gift.ricochetsLeft > 0) {
+            gift.ricochetsLeft--;
+            gift.target = closestDrone(drones, gift.view.x, gift.view.y);
+            if (gift.target) {
+              gift.remainingMs = GIFT_LIFETIME_MS;
+              ricocheted = true;
+            }
           }
+          onKill(x, y);
         }
         if (!ricocheted) {
           gift.view.destroy();
           this.gifts.splice(i, 1);
         }
-        onKill(x, y);
         break;
       }
     }
