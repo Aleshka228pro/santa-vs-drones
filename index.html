@@ -2,13 +2,68 @@
 <html lang="ru">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#111827" />
     <title>Дед Мороз против дронов</title>
   </head>
   <body>
     <main id="app">
-      <div id="game"></div>
+      <div id="game">
+        <header id="hud">
+          <div class="hud-top">
+            <strong>Дед Мороз против дронов</strong>
+            <div class="hud-stats">
+              <span id="hearts" class="hearts" aria-label="Здоровье"></span>
+              <span id="score"></span>
+              <span id="best-score"></span>
+              <span id="timer"></span>
+            </div>
+          </div>
+          <div class="loadout">
+            <div class="loadout-group" aria-label="Оружие">
+              <span class="loadout-label">Оружие</span>
+              <div class="loadout-slots">
+                <div class="loadout-slot equipped" title="Подаркомёт" aria-label="Подаркомёт">
+                  <img src="./images/gift-red.png" alt="" />
+                  <span id="gift-launcher-level" class="slot-level"></span>
+                </div>
+                <div class="loadout-slot" aria-label="Свободный слот оружия"></div>
+                <div class="loadout-slot" aria-label="Свободный слот оружия"></div>
+                <div class="loadout-slot" aria-label="Свободный слот оружия"></div>
+                <div class="loadout-slot" aria-label="Свободный слот оружия"></div>
+              </div>
+            </div>
+            <div class="loadout-group" aria-label="Постоянные бонусы">
+              <span class="loadout-label">Постоянные бонусы</span>
+              <div class="loadout-slots">
+                <div class="loadout-slot" aria-label="Свободный слот бонуса"></div>
+                <div class="loadout-slot" aria-label="Свободный слот бонуса"></div>
+                <div class="loadout-slot" aria-label="Свободный слот бонуса"></div>
+                <div class="loadout-slot" aria-label="Свободный слот бонуса"></div>
+                <div class="loadout-slot" aria-label="Свободный слот бонуса"></div>
+              </div>
+            </div>
+          </div>
+          <div class="hud-bottom">
+            <span id="level"></span>
+            <div id="xp-track" class="xp-track" role="progressbar" aria-label="Опыт до следующего уровня" aria-valuemin="0">
+              <div id="xp-fill"></div>
+            </div>
+            <span id="xp-text"></span>
+            <span id="coins"></span>
+          </div>
+        </header>
+        <div id="game-field">
+          <button id="touch-pause" class="touch-pause" type="button" aria-label="Пауза">Пауза</button>
+          <div id="active-buffs" class="active-buffs" aria-label="Активные усиления">
+            <div id="shield-timer" class="buff-timer shield-timer" hidden><span class="buff-icon">◆</span><span>⏱ <span id="shield-seconds"></span> с</span></div>
+            <div id="rapid-timer" class="buff-timer rapid-timer" hidden><span class="buff-icon">⚡</span><span>⏱ <span id="rapid-seconds"></span> с</span></div>
+          </div>
+          <div id="touch-joystick" class="touch-joystick" aria-label="Джойстик движения">
+            <div id="touch-stick" class="touch-stick"></div>
+          </div>
+        </div>
+      </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

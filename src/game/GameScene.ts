@@ -1,131 +1,180 @@
 import Phaser from 'phaser';
+import { Buffs } from './buffs/buffs';
+import { DRONE_RADIUS, moveDrones, spawnDrone, type Drone } from './enemies/drones';
+import { TouchControls } from './input/touchControls';
+import { GiftLauncher, GIFT_LAUNCHER_MAX_LEVEL, GIFT_LAUNCHER_RICOCHET_LEVEL, preloadGifts } from './weapons/giftLauncher';
+import { MAX_HEALTH, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from './world';
 
 const PLAYER_SPEED = 290;
-const WORLD_WIDTH = 2400;
-const WORLD_HEIGHT = 1600;
-const PLAYER_RADIUS = 19;
-const DRONE_RADIUS = 18;
-const GIFT_SPEED = 560;
-const MAX_HEALTH = 5;
 const HIT_COOLDOWN_MS = 1000;
-const COINS_PER_UPGRADE = 5;
-const GIFT_LAUNCHER_BASE_DELAY_MS = 1100;
-const GIFT_LAUNCHER_RATE_PER_LEVEL = 1.05;
-const GIFT_LAUNCHER_MAX_LEVEL = 10;
-const GIFT_LIFETIME_MS = 1800;
+const FIRST_LEVEL_XP = 5;
+const XP_INCREASE_PER_LEVEL = 3;
 const KILL_POINTS = 10;
 const TIME_POINTS_PER_SECOND = 1;
-const HUD_HEIGHT = 96;
-
-type Drone = { view: Phaser.GameObjects.Container; speed: number };
-type Gift = { view: Phaser.GameObjects.Arc; vx: number; vy: number; remainingMs: number };
+const BEST_SCORE_STORAGE_KEY = 'santa-vs-drones-best-score';
+const INITIAL_DRONES = 4;
+const START_SPAWN_INTERVAL_MS = 1000;
+const MIN_SPAWN_INTERVAL_MS = 450;
+const SPAWN_ACCELERATION = 220;
+const EXTRA_DRONE_AFTER_MS = 75_000;
+const SANTA_SPRITE_WIDTH = 96;
+const SANTA_SPRITE_HEIGHT = 96;
 type Coin = { view: Phaser.GameObjects.Arc };
 
+function setHudText(element: HTMLElement, value: string): void {
+  if (element.textContent !== value) element.textContent = value;
+}
+
 export class GameScene extends Phaser.Scene {
-  private player!: Phaser.GameObjects.Container;
-  private wasd!: Record<'up' | 'down' | 'left' | 'right', Phaser.Input.Keyboard.Key>;
-  private upgradeKey!: Phaser.Input.Keyboard.Key;
-  private healthText!: Phaser.GameObjects.Text;
-  private scoreText!: Phaser.GameObjects.Text;
-  private timerText!: Phaser.GameObjects.Text;
-  private coinsText!: Phaser.GameObjects.Text;
-  private levelText!: Phaser.GameObjects.Text;
-  private hudBackground!: Phaser.GameObjects.Rectangle;
-  private hudDivider!: Phaser.GameObjects.Rectangle;
-  private titleText!: Phaser.GameObjects.Text;
-  private hintText!: Phaser.GameObjects.Text;
-  private overlayBackdrop?: Phaser.GameObjects.Rectangle;
-  private activeOverlay?: Phaser.GameObjects.Container;
-  private upgradeMenu?: Phaser.GameObjects.Container;
+  private player!: Phaser.GameObjects.Image;
+  private wasd?: Record<'up' | 'down' | 'left' | 'right', Phaser.Input.Keyboard.Key>;
+  private upgradeKey?: Phaser.Input.Keyboard.Key;
+  private pauseKey?: Phaser.Input.Keyboard.Key;
+  private touchControls!: TouchControls;
+  private shieldBubble!: Phaser.GameObjects.Arc;
+  private heartsDisplay!: HTMLElement;
+  private scoreDisplay!: HTMLElement;
+  private bestScoreDisplay!: HTMLElement;
+  private timerDisplay!: HTMLElement;
+  private coinsDisplay!: HTMLElement;
+  private shieldTimerDisplay!: HTMLElement;
+  private shieldSecondsDisplay!: HTMLElement;
+  private rapidTimerDisplay!: HTMLElement;
+  private rapidSecondsDisplay!: HTMLElement;
+  private giftLauncherLevelDisplay!: HTMLElement;
+  private levelDisplay!: HTMLElement;
+  private xpText!: HTMLElement;
+  private xpFill!: HTMLElement;
+  private xpTrack!: HTMLElement;
+  private overlay?: HTMLElement;
   private drones: Drone[] = [];
-  private gifts: Gift[] = [];
+  private giftLauncher = new GiftLauncher();
+  private buffs = new Buffs();
   private coins: Coin[] = [];
   private health = MAX_HEALTH;
   private score = 0;
+  private bestScore = 0;
   private totalCoins = 0;
   private level = 1;
-  private giftLauncherLevel = 1;
-  private nextUpgradeAt = COINS_PER_UPGRADE;
+  private xp = 0;
   private survivedMs = 0;
   private spawnTimer = 0;
-  private fireTimer = 0;
   private lastHitAt = -HIT_COOLDOWN_MS;
   private gameOver = false;
   private upgradeOpen = false;
+  private paused = false;
+  private started = false;
+  private initialWavePending = true;
 
   constructor() {
     super('GameScene');
   }
 
-  create(): void {
+  preload(): void {
+    this.load.image('santa', './images/santa.png');
+    this.load.image('drone', './images/drone.png');
+    preloadGifts(this);
+  }
+
+  create(data?: { autoStart?: boolean }): void {
     this.health = MAX_HEALTH;
     this.score = 0;
+    this.bestScore = Math.max(this.bestScore, this.readBestScore());
     this.totalCoins = 0;
     this.level = 1;
-    this.giftLauncherLevel = 1;
-    this.nextUpgradeAt = COINS_PER_UPGRADE;
+    this.xp = 0;
     this.survivedMs = 0;
-    this.spawnTimer = 700;
-    this.fireTimer = 400;
+    this.spawnTimer = START_SPAWN_INTERVAL_MS;
     this.lastHitAt = -HIT_COOLDOWN_MS;
     this.gameOver = false;
     this.upgradeOpen = false;
-    this.upgradeMenu = undefined;
-    this.activeOverlay = undefined;
-    this.overlayBackdrop = undefined;
+    this.paused = false;
+    this.time.paused = false;
+    this.started = data?.autoStart ?? false;
+    this.initialWavePending = true;
     this.drones = [];
-    this.gifts = [];
+    this.giftLauncher = new GiftLauncher();
+    this.buffs = new Buffs();
     this.coins = [];
     this.drawBackground();
     this.createPlayer();
-    this.createHud();
+    this.bindHud();
+    this.refreshHud();
     this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
     this.cameras.main.centerOn(this.player.x, this.player.y);
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
-    this.scale.on(Phaser.Scale.Events.RESIZE, this.layoutHud, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.scale.off(Phaser.Scale.Events.RESIZE, this.layoutHud, this);
+      this.removeOverlay();
+      this.touchControls.destroy();
     });
 
-    if (!this.input.keyboard) throw new Error('Keyboard input is unavailable.');
-    const keys = this.input.keyboard.addKeys({
-      up: Phaser.Input.Keyboard.KeyCodes.W,
-      down: Phaser.Input.Keyboard.KeyCodes.S,
-      left: Phaser.Input.Keyboard.KeyCodes.A,
-      right: Phaser.Input.Keyboard.KeyCodes.D,
+    this.touchControls = new TouchControls(() => {
+      if (this.started && !this.gameOver && !this.upgradeOpen) this.togglePause();
     });
-    this.wasd = keys as typeof this.wasd;
-    this.upgradeKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ONE);
-    this.input.keyboard.on('keydown-R', () => {
-      if (this.gameOver) this.scene.restart();
-    });
+    if (this.input.keyboard) {
+      const keys = this.input.keyboard.addKeys({
+        up: Phaser.Input.Keyboard.KeyCodes.W,
+        down: Phaser.Input.Keyboard.KeyCodes.S,
+        left: Phaser.Input.Keyboard.KeyCodes.A,
+        right: Phaser.Input.Keyboard.KeyCodes.D,
+      });
+      this.wasd = keys as typeof this.wasd;
+      this.upgradeKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ONE);
+      this.pauseKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.P);
+      this.input.keyboard.on('keydown-R', () => {
+        if (this.gameOver) this.scene.restart({ autoStart: true });
+      });
+      this.input.keyboard.on('keydown-ENTER', () => {
+        if (!this.started && !this.gameOver) this.startGame();
+      });
+    }
+    if (!this.started) this.showStartMenu();
   }
 
   update(_time: number, delta: number): void {
-    if (this.gameOver) return;
+    const pausePressed = this.pauseKey ? Phaser.Input.Keyboard.JustDown(this.pauseKey) : false;
+    if (!this.started || this.gameOver) return;
+    if (pausePressed && !this.upgradeOpen) {
+      this.togglePause();
+      return;
+    }
+    if (this.paused) return;
     if (this.upgradeOpen) {
-      if (Phaser.Input.Keyboard.JustDown(this.upgradeKey)) this.chooseFireRateUpgrade();
+      if (this.upgradeKey && Phaser.Input.Keyboard.JustDown(this.upgradeKey)) this.chooseFireRateUpgrade();
       return;
     }
     const step = Math.min(delta, 50);
     this.survivedMs += step;
     this.refreshHud();
     this.movePlayer(step / 1000);
+    this.buffs.advance(this, this.survivedMs, step, this.player, this.health, MAX_HEALTH);
+    if (this.initialWavePending) {
+      for (let side = 0; side < INITIAL_DRONES; side++) spawnDrone(this, this.drones, this.survivedMs, side);
+      this.initialWavePending = false;
+    }
     this.spawnTimer -= step;
     if (this.spawnTimer <= 0) {
-      this.spawnDrone();
-      this.spawnTimer = Math.max(360, 1200 - this.survivedMs / 200);
+      const waveSize = this.survivedMs >= EXTRA_DRONE_AFTER_MS ? 2 : 1;
+      for (let i = 0; i < waveSize; i++) spawnDrone(this, this.drones, this.survivedMs);
+      this.spawnTimer = Math.max(MIN_SPAWN_INTERVAL_MS,
+        START_SPAWN_INTERVAL_MS - this.survivedMs / SPAWN_ACCELERATION);
     }
-    this.fireTimer -= step;
-    if (this.fireTimer <= 0 && this.drones.length > 0) {
-      this.fireGift();
-      this.fireTimer = this.giftLauncherDelayMs();
-    }
-    this.moveDrones(step / 1000);
-    this.moveGifts(step);
-    this.checkGiftHits();
+    this.giftLauncher.tryFire(this, step, this.player, this.drones, this.buffs.fireRateMultiplier(this.survivedMs));
+    moveDrones(this.drones, this.player, step / 1000);
+    this.giftLauncher.move(step, this.drones);
+    this.giftLauncher.checkHits(this.drones, (x, y) => {
+      this.dropCoin(x, y);
+      this.score++;
+      this.refreshHud();
+    });
+    const collected = this.buffs.collect(this.survivedMs, this.player, this.health, MAX_HEALTH);
+    this.health = collected.health;
+    if (collected.rapidStarted) this.giftLauncher.shortenFireTimer(this.buffs.fireRateMultiplier(this.survivedMs));
+    this.refreshHud();
     this.checkPlayerHits();
+    if (this.gameOver) return;
     this.collectCoins();
+    this.refreshPlayerEffects();
   }
 
   private drawBackground(): void {
@@ -140,164 +189,170 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createPlayer(): void {
-    this.player = this.add.container(WORLD_WIDTH / 2, WORLD_HEIGHT / 2);
-    this.player.add([
-      this.add.ellipse(0, 15, 58, 20, 0xbe2635),
-      this.add.rectangle(0, 8, 54, 5, 0xf8d8a2),
-      this.add.circle(0, -2, 18, 0xd73642),
-      this.add.circle(0, -14, 11, 0xffd4ad),
-      this.add.ellipse(0, -7, 18, 14, 0xffffff),
-      this.add.triangle(0, -29, -14, 12, 12, 12, 0, -10, 0xd73642),
-      this.add.circle(0, -39, 5, 0xffffff),
-    ]);
+    this.player = this.add.image(WORLD_WIDTH / 2, WORLD_HEIGHT / 2, 'santa');
+    this.player.setDisplaySize(SANTA_SPRITE_WIDTH, SANTA_SPRITE_HEIGHT);
+    this.player.setOrigin(0.34, 0.5);
     this.player.setDepth(5);
+    this.shieldBubble = this.add.circle(this.player.x, this.player.y, 62, 0x75d7ff, 0.18)
+      .setStrokeStyle(3, 0xb9efff, 0.7).setDepth(6).setVisible(false);
   }
 
-  private createHud(): void {
-    const style = { fontFamily: 'Arial, sans-serif', fontSize: '21px', color: '#f7fbff' };
-    this.hudBackground = this.add.rectangle(0, 0, 1, HUD_HEIGHT, 0x071626, 0.82).setScrollFactor(0).setDepth(10);
-    this.hudDivider = this.add.rectangle(0, HUD_HEIGHT, 1, 2, 0x4d8198, 0.6).setScrollFactor(0).setDepth(10);
-    this.titleText = this.add.text(18, 12, 'ДЕД МОРОЗ ПРОТИВ ДРОНОВ', {
-      ...style, fontSize: '24px', fontStyle: 'bold', color: '#f7df9c',
-    }).setScrollFactor(0).setDepth(11);
-    this.hintText = this.add.text(18, 53, 'WASD — летать  •  подарки летят автоматически  •  собирай монеты', {
-      ...style, fontSize: '16px', color: '#b6cadc',
-    }).setScrollFactor(0).setDepth(11);
-    this.healthText = this.add.text(0, 10, '', style).setOrigin(1, 0).setScrollFactor(0).setDepth(11);
-    this.scoreText = this.add.text(0, 39, '', style).setOrigin(1, 0).setScrollFactor(0).setDepth(11);
-    this.timerText = this.add.text(0, 68, '', { ...style, fontSize: '18px' }).setOrigin(1, 0).setScrollFactor(0).setDepth(11);
-    this.coinsText = this.add.text(18, 0, '', style).setScrollFactor(0).setDepth(11);
-    this.levelText = this.add.text(0, 0, '', style).setOrigin(1, 0).setScrollFactor(0).setDepth(11);
-    this.layoutHud();
-    this.refreshHud();
+  private bindHud(): void {
+    const get = (id: string): HTMLElement => {
+      const element = document.getElementById(id);
+      if (!element) throw new Error(`HUD element #${id} is unavailable.`);
+      return element;
+    };
+    this.heartsDisplay = get('hearts');
+    this.scoreDisplay = get('score');
+    this.bestScoreDisplay = get('best-score');
+    this.timerDisplay = get('timer');
+    this.coinsDisplay = get('coins');
+    this.shieldTimerDisplay = get('shield-timer');
+    this.shieldSecondsDisplay = get('shield-seconds');
+    this.rapidTimerDisplay = get('rapid-timer');
+    this.rapidSecondsDisplay = get('rapid-seconds');
+    this.giftLauncherLevelDisplay = get('gift-launcher-level');
+    this.levelDisplay = get('level');
+    this.xpText = get('xp-text');
+    this.xpFill = get('xp-fill');
+    this.xpTrack = get('xp-track');
   }
 
-  private layoutHud(): void {
-    const { width, height } = this.scale;
-    const narrow = width < 800;
-    this.hudBackground.setPosition(width / 2, HUD_HEIGHT / 2).setSize(width, HUD_HEIGHT);
-    this.hudDivider.setPosition(width / 2, HUD_HEIGHT).setSize(width, 2);
-    this.titleText.setFontSize(narrow ? 18 : 24);
-    this.hintText.setFontSize(narrow ? 13 : 16);
-    this.hintText.setText(narrow ? 'WASD • автострельба • монеты' :
-      'WASD — летать  •  подарки летят автоматически  •  собирай монеты');
-    this.healthText.setPosition(width - 18, 10).setFontSize(narrow ? 16 : 21);
-    this.scoreText.setPosition(width - 18, 39).setFontSize(narrow ? 16 : 21);
-    this.timerText.setPosition(width - 18, 68).setFontSize(narrow ? 15 : 18);
-    this.coinsText.setPosition(18, height - 35).setFontSize(narrow ? 16 : 21);
-    this.levelText.setPosition(width - 18, height - 35).setFontSize(narrow ? 16 : 21);
-    this.activeOverlay?.setPosition(width / 2, height / 2);
-    this.overlayBackdrop?.setSize(width, height);
+  private xpNeeded(): number {
+    return FIRST_LEVEL_XP + (this.level - 1) * XP_INCREASE_PER_LEVEL;
+  }
+
+  private currentPoints(): number {
+    return Math.floor(this.survivedMs / 1000) * TIME_POINTS_PER_SECOND + this.score * KILL_POINTS;
+  }
+
+  private readBestScore(): number {
+    try {
+      const saved = Number(localStorage.getItem(BEST_SCORE_STORAGE_KEY));
+      return Number.isFinite(saved) && saved > 0 ? Math.floor(saved) : 0;
+    } catch {
+      return 0;
+    }
   }
 
   private refreshHud(): void {
     const seconds = Math.floor(this.survivedMs / 1000);
-    const points = seconds * TIME_POINTS_PER_SECOND + this.score * KILL_POINTS;
-    this.healthText.setText(`Здоровье: ${this.health}/${MAX_HEALTH}`);
-    this.scoreText.setText(`Очки: ${points}`);
-    this.timerText.setText(`Время: ${this.formatTime(seconds)}`);
-    this.coinsText.setText(`Монеты: ${this.totalCoins}  •  Сбито: ${this.score}`);
-    this.levelText.setText(`Уровень: ${this.level}`);
+    const points = this.currentPoints();
+    const needed = this.xpNeeded();
+    setHudText(this.heartsDisplay, '♥'.repeat(this.health) + '♡'.repeat(MAX_HEALTH - this.health));
+    const healthLabel = `Здоровье: ${this.health} из ${MAX_HEALTH}`;
+    if (this.heartsDisplay.getAttribute('aria-label') !== healthLabel) this.heartsDisplay.setAttribute('aria-label', healthLabel);
+    setHudText(this.scoreDisplay, `Очки: ${points}`);
+    setHudText(this.bestScoreDisplay, `Рекорд: ${Math.max(this.bestScore, points)}`);
+    setHudText(this.timerDisplay, `Время: ${this.formatTime(seconds)}`);
+    setHudText(this.coinsDisplay, `Монеты: ${this.totalCoins}  •  Сбито: ${this.score}`);
+    const shieldActive = this.buffs.shieldActive(this.survivedMs);
+    const rapidActive = this.buffs.rapidActive(this.survivedMs);
+    if (this.shieldTimerDisplay.hidden !== !shieldActive) this.shieldTimerDisplay.hidden = !shieldActive;
+    if (this.rapidTimerDisplay.hidden !== !rapidActive) this.rapidTimerDisplay.hidden = !rapidActive;
+    if (shieldActive) setHudText(this.shieldSecondsDisplay, String(this.buffs.shieldSeconds(this.survivedMs)));
+    if (rapidActive) setHudText(this.rapidSecondsDisplay, String(this.buffs.rapidSeconds(this.survivedMs)));
+    setHudText(this.giftLauncherLevelDisplay, String(this.giftLauncher.level));
+    setHudText(this.levelDisplay, `Уровень ${this.level}`);
+    setHudText(this.xpText, `Опыт ${this.xp}/${needed}`);
+    const xpWidth = `${(this.xp / needed) * 100}%`;
+    if (this.xpFill.style.width !== xpWidth) this.xpFill.style.width = xpWidth;
+    if (this.xpTrack.getAttribute('aria-valuenow') !== String(this.xp)) this.xpTrack.setAttribute('aria-valuenow', String(this.xp));
+    if (this.xpTrack.getAttribute('aria-valuemax') !== String(needed)) this.xpTrack.setAttribute('aria-valuemax', String(needed));
+  }
+
+  private showMenu(title: string, description: string, buttonLabel: string, action: () => void): void {
+    this.removeOverlay();
+    const field = document.getElementById('game-field');
+    if (!field) throw new Error('Game field is unavailable.');
+    const overlay = document.createElement('div');
+    overlay.className = 'game-overlay';
+    const panel = document.createElement('div');
+    panel.className = 'menu-panel';
+    const heading = document.createElement('h2');
+    heading.textContent = title;
+    const details = document.createElement('p');
+    details.textContent = description;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = buttonLabel;
+    button.addEventListener('click', action);
+    panel.append(heading, details, button);
+    overlay.append(panel);
+    field.append(overlay);
+    this.overlay = overlay;
+  }
+
+  private removeOverlay(): void {
+    this.overlay?.remove();
+    this.overlay = undefined;
+  }
+
+  private showStartMenu(): void {
+    this.showMenu(
+      'Дед Мороз против дронов',
+      'WASD — летать. На телефоне коснись левой части поля и веди палец. P или кнопка — пауза. Подаркомёт сам стреляет в ближайшего дрона.\n' +
+      'Уклоняйся, собирай монеты для опыта и усиления: + лечит, ◆ даёт щит, ⚡ ускоряет стрельбу.',
+      'Начать игру',
+      () => this.startGame(),
+    );
+  }
+
+  private startGame(): void {
+    if (this.started) return;
+    this.started = true;
+    this.removeOverlay();
+  }
+
+  private togglePause(): void {
+    this.paused = !this.paused;
+    this.time.paused = this.paused;
+    if (this.paused) {
+      this.showMenu('Пауза', 'Нажми P или «Продолжить», чтобы вернуться в игру.', 'Продолжить', () => this.togglePause());
+    } else {
+      this.removeOverlay();
+    }
   }
 
   private formatTime(seconds: number): string {
     return `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`;
   }
 
-  private giftLauncherDelayMs(): number {
-    return GIFT_LAUNCHER_BASE_DELAY_MS /
-      GIFT_LAUNCHER_RATE_PER_LEVEL ** (this.giftLauncherLevel - 1);
+  private refreshPlayerEffects(): void {
+    const shieldActive = this.buffs.shieldActive(this.survivedMs);
+    const rapidActive = this.buffs.rapidActive(this.survivedMs);
+    const recentlyHit = this.survivedMs - this.lastHitAt < HIT_COOLDOWN_MS;
+    this.shieldBubble.setPosition(this.player.x, this.player.y).setVisible(shieldActive);
+    this.player.setTint(rapidActive ? 0xffe26b : 0xffffff);
+    this.player.setAlpha(recentlyHit ? 0.45 : rapidActive ? 0.6 + 0.3 * (1 + Math.sin(this.survivedMs / 90)) / 2 : 1);
   }
 
   private movePlayer(seconds: number): void {
-    let dx = Number(this.wasd.right.isDown) - Number(this.wasd.left.isDown);
-    let dy = Number(this.wasd.down.isDown) - Number(this.wasd.up.isDown);
+    let dx = Number(this.wasd?.right.isDown ?? false) - Number(this.wasd?.left.isDown ?? false);
+    let dy = Number(this.wasd?.down.isDown ?? false) - Number(this.wasd?.up.isDown ?? false);
+    if (!dx && !dy) {
+      dx = this.touchControls.direction.x;
+      dy = this.touchControls.direction.y;
+    }
+    if (dx < 0) {
+      this.player.setFlipX(true);
+      this.player.setOrigin(0.66, 0.5);
+    } else if (dx > 0) {
+      this.player.setFlipX(false);
+      this.player.setOrigin(0.34, 0.5);
+    }
     if (dx || dy) {
       const length = Math.hypot(dx, dy);
-      dx /= length;
-      dy /= length;
+      if (length > 1) {
+        dx /= length;
+        dy /= length;
+      }
       this.player.x += dx * PLAYER_SPEED * seconds;
       this.player.y += dy * PLAYER_SPEED * seconds;
     }
     this.player.x = Phaser.Math.Clamp(this.player.x, 30, WORLD_WIDTH - 30);
     this.player.y = Phaser.Math.Clamp(this.player.y, 40, WORLD_HEIGHT - 30);
-  }
-
-  private spawnDrone(): void {
-    const viewBounds = this.cameras.main.worldView;
-    const side = Phaser.Math.Between(0, 3);
-    const x = side === 0 ? viewBounds.left - 35 : side === 1 ? viewBounds.right + 35 :
-      Phaser.Math.Between(viewBounds.left + 30, viewBounds.right - 30);
-    const y = side === 2 ? viewBounds.top - 35 : side === 3 ? viewBounds.bottom + 35 :
-      Phaser.Math.Between(viewBounds.top + 30, viewBounds.bottom - 30);
-    const spawnX = Phaser.Math.Clamp(x, 24, WORLD_WIDTH - 24);
-    const spawnY = Phaser.Math.Clamp(y, 24, WORLD_HEIGHT - 24);
-    const view = this.add.container(spawnX, spawnY);
-    view.add([
-      this.add.rectangle(0, 0, 34, 18, 0x8ba9b6),
-      this.add.rectangle(-24, -3, 17, 4, 0xc1d0d5),
-      this.add.rectangle(24, -3, 17, 4, 0xc1d0d5),
-      this.add.circle(0, 1, 5, 0xf15a5a),
-    ]);
-    this.drones.push({ view, speed: 95 + Math.min(100, this.survivedMs / 1000) });
-  }
-
-  private moveDrones(seconds: number): void {
-    for (const drone of this.drones) {
-      const dx = this.player.x - drone.view.x;
-      const dy = this.player.y - drone.view.y;
-      const length = Math.hypot(dx, dy) || 1;
-      drone.view.x += (dx / length) * drone.speed * seconds;
-      drone.view.y += (dy / length) * drone.speed * seconds;
-    }
-  }
-
-  private fireGift(): void {
-    const target = this.drones.reduce((best, drone) => {
-      const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, drone.view.x, drone.view.y);
-      return distance < best.distance ? { drone, distance } : best;
-    }, { drone: this.drones[0], distance: Infinity }).drone;
-    const dx = target.view.x - this.player.x;
-    const dy = target.view.y - this.player.y;
-    const length = Math.hypot(dx, dy) || 1;
-    const view = this.add.circle(this.player.x, this.player.y, 8, 0xffda61);
-    view.setStrokeStyle(2, 0xffffff);
-    this.gifts.push({
-      view, vx: (dx / length) * GIFT_SPEED, vy: (dy / length) * GIFT_SPEED,
-      remainingMs: GIFT_LIFETIME_MS,
-    });
-  }
-
-  private moveGifts(deltaMs: number): void {
-    for (let i = this.gifts.length - 1; i >= 0; i--) {
-      const gift = this.gifts[i];
-      gift.view.x += gift.vx * deltaMs / 1000;
-      gift.view.y += gift.vy * deltaMs / 1000;
-      gift.remainingMs -= deltaMs;
-      if (gift.remainingMs <= 0 || gift.view.x < -30 || gift.view.x > WORLD_WIDTH + 30 ||
-          gift.view.y < -30 || gift.view.y > WORLD_HEIGHT + 30) {
-        gift.view.destroy();
-        this.gifts.splice(i, 1);
-      }
-    }
-  }
-
-  private checkGiftHits(): void {
-    for (let i = this.gifts.length - 1; i >= 0; i--) {
-      const gift = this.gifts[i];
-      for (let j = this.drones.length - 1; j >= 0; j--) {
-        const drone = this.drones[j];
-        if (Phaser.Math.Distance.Between(gift.view.x, gift.view.y, drone.view.x, drone.view.y) > DRONE_RADIUS + 8) continue;
-        this.dropCoin(drone.view.x, drone.view.y);
-        gift.view.destroy();
-        drone.view.destroy();
-        this.gifts.splice(i, 1);
-        this.drones.splice(j, 1);
-        this.score++;
-        this.refreshHud();
-        break;
-      }
-    }
   }
 
   private checkPlayerHits(): void {
@@ -307,10 +362,10 @@ export class GameScene extends Phaser.Scene {
       if (Phaser.Math.Distance.Between(this.player.x, this.player.y, drone.view.x, drone.view.y) > PLAYER_RADIUS + DRONE_RADIUS) continue;
       drone.view.destroy();
       this.drones.splice(i, 1);
-      this.health--;
+      if (!this.buffs.absorbHit(this.survivedMs)) {
+        this.health--;
+      }
       this.lastHitAt = this.survivedMs;
-      this.player.setAlpha(0.45);
-      this.time.delayedCall(HIT_COOLDOWN_MS, () => this.player.setAlpha(1));
       this.refreshHud();
       if (this.health <= 0) this.endGame();
       break;
@@ -318,9 +373,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private dropCoin(x: number, y: number): void {
-    const visibleTop = this.cameras.main.worldView.top + HUD_HEIGHT + 16;
-    const coinY = Phaser.Math.Clamp(Math.max(y, visibleTop), 24, WORLD_HEIGHT - 24);
-    const view = this.add.circle(x, coinY, 9, 0xffcf52);
+    const view = this.add.circle(x, Phaser.Math.Clamp(y, 24, WORLD_HEIGHT - 24), 9, 0xffcf52);
     view.setStrokeStyle(2, 0xffedac);
     this.coins.push({ view });
   }
@@ -332,84 +385,60 @@ export class GameScene extends Phaser.Scene {
       coin.view.destroy();
       this.coins.splice(i, 1);
       this.totalCoins++;
-      this.refreshHud();
-      if (this.totalCoins >= this.nextUpgradeAt) {
-        this.nextUpgradeAt += COINS_PER_UPGRADE;
+      this.xp++;
+      if (this.xp >= this.xpNeeded()) {
+        this.xp -= this.xpNeeded();
         this.level++;
         this.refreshHud();
-        if (this.giftLauncherLevel < GIFT_LAUNCHER_MAX_LEVEL) {
+        if (this.giftLauncher.canUpgrade) {
           this.showUpgradeMenu();
           break;
         }
       }
+      this.refreshHud();
     }
   }
 
   private showUpgradeMenu(): void {
     this.upgradeOpen = true;
-    const { width, height } = this.scale;
-    const menu = this.add.container(width / 2, height / 2).setScrollFactor(0).setDepth(30);
-    menu.add([
-      this.add.rectangle(0, 0, width, height, 0x06101c, 0.78),
-      this.add.rectangle(0, 0, 510, 290, 0x142c47).setStrokeStyle(3, 0xf8df9f),
-      this.add.text(0, -103, `УРОВЕНЬ ${this.level}`, {
-        fontFamily: 'Arial, sans-serif', fontSize: '31px', color: '#f8df9f', fontStyle: 'bold',
-      }).setOrigin(0.5),
-      this.add.text(0, -53, 'Выбери улучшение', {
-        fontFamily: 'Arial, sans-serif', fontSize: '19px', color: '#d4e3ee',
-      }).setOrigin(0.5),
-    ]);
-    const choice = this.add.text(0, 20,
-      `1  •  Подаркомёт: скорострельность +5%\n     Уровень ${this.giftLauncherLevel} → ${this.giftLauncherLevel + 1}/${GIFT_LAUNCHER_MAX_LEVEL}`, {
-      fontFamily: 'Arial, sans-serif', fontSize: '23px', color: '#10233d',
-      backgroundColor: '#f8df9f', padding: { x: 28, y: 16 },
-    }).setOrigin(0.5).setAlign('center').setInteractive({ useHandCursor: true });
-    choice.on('pointerdown', () => this.chooseFireRateUpgrade());
-    menu.add(choice);
-    menu.add(this.add.text(0, 101, 'Нажми 1 или выбери мышью', {
-      fontFamily: 'Arial, sans-serif', fontSize: '17px', color: '#b6cadc',
-    }).setOrigin(0.5));
-    this.upgradeMenu = menu;
-    this.activeOverlay = menu;
-    this.overlayBackdrop = menu.getAt(0) as Phaser.GameObjects.Rectangle;
+    const nextLevel = this.giftLauncher.level + 1;
+    const ricochetBonus = nextLevel === GIFT_LAUNCHER_RICOCHET_LEVEL ? ' и рикошет в ещё одну цель' : '';
+    this.showMenu(
+      `Уровень ${this.level}`,
+      'Выбери улучшение. Игра остановлена. Нажми 1 или коснись кнопки.',
+      `Подаркомёт: скорострельность +5%${ricochetBonus}\nУровень ${this.giftLauncher.level} → ${nextLevel}/${GIFT_LAUNCHER_MAX_LEVEL}`,
+      () => this.chooseFireRateUpgrade(),
+    );
   }
 
   private chooseFireRateUpgrade(): void {
     if (!this.upgradeOpen) return;
-    if (this.giftLauncherLevel >= GIFT_LAUNCHER_MAX_LEVEL) return;
-    this.giftLauncherLevel++;
+    if (!this.giftLauncher.canUpgrade) return;
+    this.giftLauncher.upgrade(this.buffs.fireRateMultiplier(this.survivedMs));
     this.upgradeOpen = false;
-    this.upgradeMenu?.destroy();
-    this.upgradeMenu = undefined;
-    this.activeOverlay = undefined;
-    this.overlayBackdrop = undefined;
-    this.fireTimer = Math.min(this.fireTimer, this.giftLauncherDelayMs());
+    this.removeOverlay();
     this.refreshHud();
   }
 
   private endGame(): void {
     this.gameOver = true;
-    const { width, height } = this.scale;
     const seconds = Math.floor(this.survivedMs / 1000);
-    const points = seconds * TIME_POINTS_PER_SECOND + this.score * KILL_POINTS;
-    const menu = this.add.container(width / 2, height / 2).setScrollFactor(0).setDepth(30);
-    menu.add(this.add.rectangle(0, 0, width, height, 0x06101c, 0.84));
-    menu.add(this.add.text(0, -112, 'ПОЛЁТ ЗАКОНЧЕН', {
-      fontFamily: 'Arial, sans-serif', fontSize: '38px', color: '#f8df9f', fontStyle: 'bold',
-    }).setOrigin(0.5));
-    menu.add(this.add.text(0, -45, `Очки: ${points}   •   Сбито: ${this.score}`, {
-      fontFamily: 'Arial, sans-serif', fontSize: '23px', color: '#ffffff',
-    }).setOrigin(0.5));
-    menu.add(this.add.text(0, -7, `Время: ${this.formatTime(seconds)}   •   Монет: ${this.totalCoins}`, {
-      fontFamily: 'Arial, sans-serif', fontSize: '20px', color: '#b6cadc',
-    }).setOrigin(0.5));
-    const restart = this.add.text(0, 78, 'ИГРАТЬ СНОВА  [R]', {
-      fontFamily: 'Arial, sans-serif', fontSize: '24px', color: '#10233d', backgroundColor: '#f8df9f',
-      padding: { x: 22, y: 12 },
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    restart.on('pointerdown', () => this.scene.restart());
-    menu.add(restart);
-    this.activeOverlay = menu;
-    this.overlayBackdrop = menu.getAt(0) as Phaser.GameObjects.Rectangle;
+    const points = this.currentPoints();
+    if (points > this.bestScore) {
+      this.bestScore = points;
+      try {
+        localStorage.setItem(BEST_SCORE_STORAGE_KEY, String(points));
+      } catch {
+        // The record still updates for this session when browser storage is unavailable.
+      }
+      this.refreshHud();
+    }
+    this.showMenu(
+      'Полёт закончен',
+      `Очки: ${points}  •  Рекорд: ${this.bestScore}  •  Сбито: ${this.score}  •  Время: ${this.formatTime(seconds)}\n` +
+      'WASD или джойстик — летать. P или кнопка — пауза. Подаркомёт стреляет сам. Уклоняйся от дронов и собирай монеты для опыта.',
+      'Играть снова',
+      () => this.scene.restart({ autoStart: true }),
+    );
   }
 }

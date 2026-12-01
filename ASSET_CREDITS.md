@@ -1,0 +1,6 @@
+# Изображения игры
+
+- `public/images/santa.png` — изображение Деда Мороза в санях, предоставленное пользователем.
+- `public/images/drone.png` — изображение FPV-дрона, предоставленное пользователем; используется в игре.
+- `public/images/drone-fpv.webp` и `models/fpv-racer.glb` — резервные рендер и 3D-модель **Fpv Racer (Robots and Drones Kit)**, 3D Assets, [3DAssets.dev](https://3dassets.dev/assets/robots-and-drones-kit-fpv-racer-f1c0cf37), [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Сейчас в игре не используются.
+- `public/images/gift-red.png`, `gift-green.png`, `gift-blue.png`, `gift-gold.png` — четыре изображения подарков, предоставленные пользователем.

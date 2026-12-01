@@ -2,11 +2,13 @@ import Phaser from 'phaser';
 import { GameScene } from './GameScene';
 
 export function createGame(parent: string): Phaser.Game {
+  const field = document.getElementById(parent);
+  if (!field) throw new Error('Game field is unavailable.');
   const config: Phaser.Types.Core.GameConfig = {
     type: Phaser.AUTO,
     parent,
-    width: window.innerWidth,
-    height: window.innerHeight,
+    width: field.clientWidth,
+    height: field.clientHeight,
     backgroundColor: '#0f172a',
     scene: [GameScene],
     scale: {
