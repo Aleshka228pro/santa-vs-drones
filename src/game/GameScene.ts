@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { Buffs } from './buffs/buffs';
-import { DRONE_RADIUS, moveDrones, spawnDrone, type Drone } from './enemies/drones';
+import { moveDrones, spawnDrone, type Drone } from './enemies/drones';
 import { TouchControls } from './input/touchControls';
 import { Bomb, BOMB_MAX_LEVEL } from './weapons/bomb';
 import { GiftLauncher, GIFT_LAUNCHER_MAX_LEVEL, GIFT_LAUNCHER_RICOCHET_LEVEL, preloadGifts } from './weapons/giftLauncher';
@@ -10,7 +10,9 @@ import { MAX_HEALTH, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from './world';
 const PLAYER_SPEED = 290;
 const HIT_COOLDOWN_MS = 1000;
 const FIRST_LEVEL_XP = 5;
-const XP_INCREASE_PER_LEVEL = 3;
+const XP_EARLY_INCREASE = 2;
+const XP_LATE_INCREASE = 3;
+const XP_EARLY_INCREMENTS = 10;
 const KILL_POINTS = 10;
 const TIME_POINTS_PER_SECOND = 1;
 const BEST_SCORE_STORAGE_KEY = 'santa-vs-drones-best-score';
@@ -22,6 +24,9 @@ const EXTRA_DRONE_AFTER_MS = 75_000;
 const FAST_DRONE_START_MS = 20_000;
 const FAST_DRONE_MIN_INTERVAL_MS = 3_000;
 const FAST_DRONE_MAX_INTERVAL_MS = 8_000;
+const HEAVY_DRONE_START_MS = 90_000;
+const HEAVY_DRONE_MIN_INTERVAL_MS = 10_000;
+const HEAVY_DRONE_MAX_INTERVAL_MS = 18_000;
 const SANTA_SPRITE_WIDTH = 96;
 const SANTA_SPRITE_HEIGHT = 96;
 const BACKGROUND_STARS = 340;
@@ -75,6 +80,7 @@ export class GameScene extends Phaser.Scene {
   private survivedMs = 0;
   private spawnTimer = 0;
   private fastDroneSpawnTimer = 0;
+  private heavyDroneSpawnTimer = 0;
   private lastHitAt = -HIT_COOLDOWN_MS;
   private gameOver = false;
   private upgradeOpen = false;
@@ -91,6 +97,7 @@ export class GameScene extends Phaser.Scene {
     this.load.image('santa', './images/santa.png');
     this.load.image('drone', './images/drone.png');
     this.load.image('drone-fast', './images/drone-fast.png');
+    this.load.image('drone-heavy', './images/drone-heavy.png');
     this.load.image('snowflake', './images/snowflake.png');
     this.load.image('bomb', './images/bomb.png');
     preloadGifts(this);
@@ -106,6 +113,7 @@ export class GameScene extends Phaser.Scene {
     this.survivedMs = 0;
     this.spawnTimer = START_SPAWN_INTERVAL_MS;
     this.fastDroneSpawnTimer = FAST_DRONE_START_MS;
+    this.heavyDroneSpawnTimer = HEAVY_DRONE_START_MS;
     this.lastHitAt = -HIT_COOLDOWN_MS;
     this.gameOver = false;
     this.upgradeOpen = false;
@@ -190,8 +198,13 @@ export class GameScene extends Phaser.Scene {
     }
     this.fastDroneSpawnTimer -= step;
     if (this.fastDroneSpawnTimer <= 0) {
-      spawnDrone(this, this.drones, this.survivedMs, Phaser.Math.Between(0, 3), true);
+      spawnDrone(this, this.drones, this.survivedMs, Phaser.Math.Between(0, 3), 'fast');
       this.fastDroneSpawnTimer = Phaser.Math.Between(FAST_DRONE_MIN_INTERVAL_MS, FAST_DRONE_MAX_INTERVAL_MS);
+    }
+    this.heavyDroneSpawnTimer -= step;
+    if (this.heavyDroneSpawnTimer <= 0) {
+      spawnDrone(this, this.drones, this.survivedMs, Phaser.Math.Between(0, 3), 'heavy');
+      this.heavyDroneSpawnTimer = Phaser.Math.Between(HEAVY_DRONE_MIN_INTERVAL_MS, HEAVY_DRONE_MAX_INTERVAL_MS);
     }
     this.giftLauncher.tryFire(this, step, this.player, this.drones, this.buffs.fireRateMultiplier(this.survivedMs));
     this.snowflake.tryFire(this, step, this.player, this.movementDirection, this.buffs.fireRateMultiplier(this.survivedMs));
@@ -274,7 +287,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private xpNeeded(): number {
-    return FIRST_LEVEL_XP + (this.level - 1) * XP_INCREASE_PER_LEVEL;
+    const earlyIncrements = Math.min(this.level - 1, XP_EARLY_INCREMENTS);
+    const lateIncrements = Math.max(0, this.level - 1 - XP_EARLY_INCREMENTS);
+    return FIRST_LEVEL_XP + earlyIncrements * XP_EARLY_INCREASE + lateIncrements * XP_LATE_INCREASE;
   }
 
   private currentPoints(): number {
@@ -459,7 +474,7 @@ export class GameScene extends Phaser.Scene {
     if (this.survivedMs - this.lastHitAt < HIT_COOLDOWN_MS) return;
     for (let i = this.drones.length - 1; i >= 0; i--) {
       const drone = this.drones[i];
-      if (Phaser.Math.Distance.Between(this.player.x, this.player.y, drone.view.x, drone.view.y) > PLAYER_RADIUS + DRONE_RADIUS) continue;
+      if (Phaser.Math.Distance.Between(this.player.x, this.player.y, drone.view.x, drone.view.y) > PLAYER_RADIUS + drone.radius) continue;
       drone.view.destroy();
       this.drones.splice(i, 1);
       if (!this.buffs.absorbHit(this.survivedMs)) {

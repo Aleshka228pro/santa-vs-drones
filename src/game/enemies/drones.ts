@@ -3,22 +3,26 @@ import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
 export const DRONE_RADIUS = 18;
 export const DRONE_MAX_HEALTH = 10;
+export const HEAVY_DRONE_MAX_HEALTH = 25;
 
-const DRONE_SEPARATION_DISTANCE = 44;
-const DRONE_SEPARATION_DISTANCE_SQUARED = DRONE_SEPARATION_DISTANCE ** 2;
+const DRONE_SEPARATION_PADDING = 8;
 const DRONE_SEPARATION_PASSES = 3;
 const MAX_DRONES = 70;
 const DRONE_SPRITE_WIDTH = 54;
 const DRONE_SPRITE_HEIGHT = 54;
 const FAST_DRONE_SPEED_MULTIPLIER = 3;
 const FAST_DRONE_SPRITE_SCALE = 1.3;
+const HEAVY_DRONE_SPRITE_SCALE = 1.6;
 
-export type Drone = { view: Phaser.GameObjects.Image; speed: number; health: number };
+export type Drone = { view: Phaser.GameObjects.Image; speed: number; health: number; radius: number };
 
 export function spawnDrone(
-  scene: Phaser.Scene, drones: Drone[], survivedMs: number, side = Phaser.Math.Between(0, 3), fast = false,
+  scene: Phaser.Scene, drones: Drone[], survivedMs: number, side = Phaser.Math.Between(0, 3),
+  kind: 'normal' | 'fast' | 'heavy' = 'normal',
 ): void {
   if (drones.length >= MAX_DRONES) return;
+  const fast = kind === 'fast';
+  const heavy = kind === 'heavy';
   const viewBounds = scene.cameras.main.worldView;
   const x = side === 0 ? viewBounds.left - 35 : side === 1 ? viewBounds.right + 35 :
     Phaser.Math.Between(viewBounds.left + 30, viewBounds.right - 30);
@@ -26,11 +30,16 @@ export function spawnDrone(
     Phaser.Math.Between(viewBounds.top + 30, viewBounds.bottom - 30);
   const spawnX = Phaser.Math.Clamp(x, 24, WORLD_WIDTH - 24);
   const spawnY = Phaser.Math.Clamp(y, 24, WORLD_HEIGHT - 24);
-  const view = scene.add.image(spawnX, spawnY, fast ? 'drone-fast' : 'drone');
-  const spriteScale = fast ? FAST_DRONE_SPRITE_SCALE : 1;
+  const view = scene.add.image(spawnX, spawnY, heavy ? 'drone-heavy' : fast ? 'drone-fast' : 'drone');
+  const spriteScale = heavy ? HEAVY_DRONE_SPRITE_SCALE : fast ? FAST_DRONE_SPRITE_SCALE : 1;
   view.setDisplaySize(DRONE_SPRITE_WIDTH * spriteScale, DRONE_SPRITE_HEIGHT * spriteScale);
   const baseSpeed = 95 + Math.min(100, survivedMs / 1000);
-  drones.push({ view, speed: baseSpeed * (fast ? FAST_DRONE_SPEED_MULTIPLIER : 1), health: DRONE_MAX_HEALTH });
+  drones.push({
+    view,
+    speed: baseSpeed * (fast ? FAST_DRONE_SPEED_MULTIPLIER : 1),
+    health: heavy ? HEAVY_DRONE_MAX_HEALTH : DRONE_MAX_HEALTH,
+    radius: heavy ? DRONE_RADIUS * HEAVY_DRONE_SPRITE_SCALE : DRONE_RADIUS,
+  });
 }
 
 export function damageDrone(drone: Drone, damage: number): boolean {
@@ -57,10 +66,11 @@ function separateDrones(drones: Drone[]): void {
       const a = drones[i].view;
       for (let j = i + 1; j < drones.length; j++) {
         const b = drones[j].view;
+        const minDistance = drones[i].radius + drones[j].radius + DRONE_SEPARATION_PADDING;
         let dx = a.x - b.x;
         let dy = a.y - b.y;
         const distanceSquared = dx * dx + dy * dy;
-        if (distanceSquared >= DRONE_SEPARATION_DISTANCE_SQUARED) continue;
+        if (distanceSquared >= minDistance ** 2) continue;
         const distance = Math.sqrt(distanceSquared);
         if (distance === 0) {
           const angle = i * 2.4 + j * 1.7;
@@ -70,7 +80,7 @@ function separateDrones(drones: Drone[]): void {
           dx /= distance;
           dy /= distance;
         }
-        const push = (DRONE_SEPARATION_DISTANCE - distance) / 2;
+        const push = (minDistance - distance) / 2;
         a.x += dx * push;
         a.y += dy * push;
         b.x -= dx * push;
@@ -78,8 +88,8 @@ function separateDrones(drones: Drone[]): void {
       }
     }
     for (const drone of drones) {
-      drone.view.x = Phaser.Math.Clamp(drone.view.x, DRONE_RADIUS, WORLD_WIDTH - DRONE_RADIUS);
-      drone.view.y = Phaser.Math.Clamp(drone.view.y, DRONE_RADIUS, WORLD_HEIGHT - DRONE_RADIUS);
+      drone.view.x = Phaser.Math.Clamp(drone.view.x, drone.radius, WORLD_WIDTH - drone.radius);
+      drone.view.y = Phaser.Math.Clamp(drone.view.y, drone.radius, WORLD_HEIGHT - drone.radius);
     }
   }
 }

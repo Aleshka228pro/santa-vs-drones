@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { damageDrone, DRONE_RADIUS, type Drone } from '../enemies/drones';
+import { damageDrone, type Drone } from '../enemies/drones';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
 const SNOWFLAKE_DAMAGE = 5;
@@ -86,7 +86,7 @@ export class Snowflake {
       for (let j = drones.length - 1; j >= 0; j--) {
         const drone = drones[j];
         if (shot.hitDrones.has(drone) ||
-            Phaser.Math.Distance.Between(shot.view.x, shot.view.y, drone.view.x, drone.view.y) > DRONE_RADIUS + SNOWFLAKE_SIZE / 2) continue;
+            Phaser.Math.Distance.Between(shot.view.x, shot.view.y, drone.view.x, drone.view.y) > drone.radius + SNOWFLAKE_SIZE / 2) continue;
         shot.hitDrones.add(drone);
         if (damageDrone(drone, damage)) {
           const x = drone.view.x;

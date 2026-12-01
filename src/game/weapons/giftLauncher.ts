@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { closestDrone, damageDrone, DRONE_RADIUS, type Drone } from '../enemies/drones';
+import { closestDrone, damageDrone, type Drone } from '../enemies/drones';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
 const GIFT_SPEED = 560;
@@ -99,7 +99,7 @@ export class GiftLauncher {
       const gift = this.gifts[i];
       for (let j = drones.length - 1; j >= 0; j--) {
         const drone = drones[j];
-        if (Phaser.Math.Distance.Between(gift.view.x, gift.view.y, drone.view.x, drone.view.y) > DRONE_RADIUS + 8) continue;
+        if (Phaser.Math.Distance.Between(gift.view.x, gift.view.y, drone.view.x, drone.view.y) > drone.radius + 8) continue;
         let ricocheted = false;
         if (damageDrone(drone, GIFT_DAMAGE)) {
           const x = drone.view.x;
