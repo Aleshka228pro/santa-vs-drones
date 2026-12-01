@@ -29,6 +29,7 @@ const SANTA_SPRITE_WIDTH = 96;
 const SANTA_SPRITE_HEIGHT = 96;
 const BACKGROUND_STARS = 340;
 type Coin = { view: Phaser.GameObjects.Arc; xpReward: number; radius: number };
+type WeaponId = 'gift' | 'snowflake' | 'bomb';
 
 function setHudText(element: HTMLElement, value: string): void {
   if (element.textContent !== value) element.textContent = value;
@@ -52,11 +53,7 @@ export class GameScene extends Phaser.Scene {
   private shieldSecondsDisplay!: HTMLElement;
   private rapidTimerDisplay!: HTMLElement;
   private rapidSecondsDisplay!: HTMLElement;
-  private giftLauncherLevelDisplay!: HTMLElement;
-  private snowflakeSlot!: HTMLElement;
-  private snowflakeLevelDisplay!: HTMLElement;
-  private bombSlot!: HTMLElement;
-  private bombLevelDisplay!: HTMLElement;
+  private weaponSlots: HTMLElement[] = [];
   private levelDisplay!: HTMLElement;
   private xpText!: HTMLElement;
   private xpFill!: HTMLElement;
@@ -66,6 +63,7 @@ export class GameScene extends Phaser.Scene {
   private giftLauncher = new GiftLauncher();
   private snowflake = new Snowflake();
   private bomb = new Bomb();
+  private equippedWeapons: WeaponId[] = ['gift'];
   private movementDirection = { x: 1, y: 0 };
   private buffs = new Buffs();
   private coins: Coin[] = [];
@@ -85,7 +83,7 @@ export class GameScene extends Phaser.Scene {
   private paused = false;
   private started = false;
   private initialWavePending = true;
-  private upgradeChoices: Array<'gift' | 'snowflake' | 'bomb'> = [];
+  private upgradeChoices: WeaponId[] = [];
 
   constructor() {
     super('GameScene');
@@ -120,6 +118,7 @@ export class GameScene extends Phaser.Scene {
     this.started = data?.autoStart ?? false;
     this.initialWavePending = true;
     this.upgradeChoices = [];
+    this.equippedWeapons = ['gift'];
     this.drones = [];
     this.giftLauncher = new GiftLauncher();
     this.snowflake = new Snowflake();
@@ -273,15 +272,39 @@ export class GameScene extends Phaser.Scene {
     this.shieldSecondsDisplay = get('shield-seconds');
     this.rapidTimerDisplay = get('rapid-timer');
     this.rapidSecondsDisplay = get('rapid-seconds');
-    this.giftLauncherLevelDisplay = get('gift-launcher-level');
-    this.snowflakeSlot = get('snowflake-slot');
-    this.snowflakeLevelDisplay = get('snowflake-level');
-    this.bombSlot = get('bomb-slot');
-    this.bombLevelDisplay = get('bomb-level');
+    this.weaponSlots = Array.from(get('weapon-slots').querySelectorAll<HTMLElement>('.loadout-slot'));
+    this.renderWeaponSlots();
     this.levelDisplay = get('level');
     this.xpText = get('xp-text');
     this.xpFill = get('xp-fill');
     this.xpTrack = get('xp-track');
+  }
+
+  private renderWeaponSlots(): void {
+    this.weaponSlots.forEach((slot, index) => {
+      const weaponId = this.equippedWeapons[index];
+      slot.replaceChildren();
+      slot.classList.toggle('equipped', Boolean(weaponId));
+      if (!weaponId) {
+        slot.removeAttribute('title');
+        slot.setAttribute('aria-label', 'Свободный слот оружия');
+        return;
+      }
+      const weapon = weaponId === 'gift'
+        ? { name: 'Подаркомёт', image: 'gift-red.png', level: this.giftLauncher.level }
+        : weaponId === 'snowflake'
+          ? { name: 'Снежинка', image: 'snowflake.png', level: this.snowflake.level }
+          : { name: 'Бомба', image: 'bomb.png', level: this.bomb.level };
+      const icon = document.createElement('img');
+      icon.src = `./images/${weapon.image}`;
+      icon.alt = '';
+      const level = document.createElement('span');
+      level.className = 'slot-level';
+      level.textContent = String(weapon.level);
+      slot.append(icon, level);
+      slot.title = weapon.name;
+      slot.setAttribute('aria-label', `${weapon.name}, уровень ${weapon.level}`);
+    });
   }
 
   private xpNeeded(): number {
@@ -319,41 +342,6 @@ export class GameScene extends Phaser.Scene {
     if (this.rapidTimerDisplay.hidden !== !rapidActive) this.rapidTimerDisplay.hidden = !rapidActive;
     if (shieldActive) setHudText(this.shieldSecondsDisplay, String(this.buffs.shieldSeconds(this.survivedMs)));
     if (rapidActive) setHudText(this.rapidSecondsDisplay, String(this.buffs.rapidSeconds(this.survivedMs)));
-    setHudText(this.giftLauncherLevelDisplay, String(this.giftLauncher.level));
-    const snowflakeEquipped = this.snowflake.level > 0;
-    if (this.snowflakeSlot.classList.contains('equipped') !== snowflakeEquipped) {
-      this.snowflakeSlot.classList.toggle('equipped', snowflakeEquipped);
-      if (snowflakeEquipped) {
-        const icon = document.createElement('img');
-        icon.src = './images/snowflake.png';
-        icon.alt = '';
-        this.snowflakeSlot.prepend(icon);
-        this.snowflakeSlot.title = 'Снежинка';
-        this.snowflakeSlot.setAttribute('aria-label', 'Снежинка');
-      } else {
-        this.snowflakeSlot.querySelector('img')?.remove();
-        this.snowflakeSlot.removeAttribute('title');
-        this.snowflakeSlot.setAttribute('aria-label', 'Свободный слот оружия');
-      }
-    }
-    setHudText(this.snowflakeLevelDisplay, snowflakeEquipped ? String(this.snowflake.level) : '');
-    const bombEquipped = this.bomb.level > 0;
-    if (this.bombSlot.classList.contains('equipped') !== bombEquipped) {
-      this.bombSlot.classList.toggle('equipped', bombEquipped);
-      if (bombEquipped) {
-        const icon = document.createElement('img');
-        icon.src = './images/bomb.png';
-        icon.alt = '';
-        this.bombSlot.prepend(icon);
-        this.bombSlot.title = 'Бомба';
-        this.bombSlot.setAttribute('aria-label', 'Бомба');
-      } else {
-        this.bombSlot.querySelector('img')?.remove();
-        this.bombSlot.removeAttribute('title');
-        this.bombSlot.setAttribute('aria-label', 'Свободный слот оружия');
-      }
-    }
-    setHudText(this.bombLevelDisplay, bombEquipped ? String(this.bomb.level) : '');
     setHudText(this.levelDisplay, `Уровень ${this.level}`);
     setHudText(this.xpText, `Опыт ${visibleXp}/${needed}`);
     const xpWidth = `${(visibleXp / needed) * 100}%`;
@@ -590,6 +578,8 @@ export class GameScene extends Phaser.Scene {
     if (choice === 'gift') this.giftLauncher.upgrade(this.buffs.fireRateMultiplier(this.survivedMs));
     else if (choice === 'snowflake') this.snowflake.upgrade(this.buffs.fireRateMultiplier(this.survivedMs));
     else this.bomb.upgrade(this.buffs.fireRateMultiplier(this.survivedMs));
+    if (!this.equippedWeapons.includes(choice)) this.equippedWeapons.push(choice);
+    this.renderWeaponSlots();
     this.upgradeOpen = false;
     this.upgradeChoices = [];
     this.removeOverlay();
