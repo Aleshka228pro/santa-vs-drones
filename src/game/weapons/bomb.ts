@@ -19,7 +19,6 @@ type BombShot = {
   vx: number;
   vy: number;
   remainingMs: number;
-  target?: Drone;
 };
 
 type Explosion = { view: Phaser.GameObjects.Arc; remainingMs: number };
@@ -52,7 +51,11 @@ export class Bomb {
     const target = closestDrone(drones, player.x, player.y);
     if (!target) return;
     const view = scene.add.image(player.x, player.y, 'bomb').setDisplaySize(BOMB_SIZE, BOMB_SIZE).setDepth(3);
-    this.shots.push({ view, vx: 0, vy: 0, remainingMs: BOMB_LIFETIME_MS, target });
+    const angle = Math.atan2(target.view.y - player.y, target.view.x - player.x);
+    const speed = BOMB_BASE_SPEED * SPEED_BONUS ** (Number(this.level >= 5) + Number(this.level >= 7));
+    this.shots.push({
+      view, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, remainingMs: BOMB_LIFETIME_MS,
+    });
     this.fireTimer = this.delayMs(fireRateMultiplier);
   }
 
@@ -68,19 +71,8 @@ export class Bomb {
       }
     }
 
-    const speed = BOMB_BASE_SPEED * SPEED_BONUS ** (Number(this.level >= 5) + Number(this.level >= 7));
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const shot = this.shots[i];
-      if (!shot.target || !drones.includes(shot.target)) {
-        shot.target = closestDrone(drones, shot.view.x, shot.view.y);
-      }
-      if (shot.target) {
-        const dx = shot.target.view.x - shot.view.x;
-        const dy = shot.target.view.y - shot.view.y;
-        const distance = Math.hypot(dx, dy) || 1;
-        shot.vx = dx / distance * speed;
-        shot.vy = dy / distance * speed;
-      }
       shot.view.x += shot.vx * deltaMs / 1000;
       shot.view.y += shot.vy * deltaMs / 1000;
       shot.remainingMs -= deltaMs;

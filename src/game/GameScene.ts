@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_BALANCE } from './balance';
 import { Buffs, buffInfo, type BuffType } from './buffs/buffs';
+import { BuffEffects } from './buffs/buffEffects';
 import { BONUS_LIMIT, bonuses, RunBonuses, type BonusId } from './buffs/runBonuses';
 import { HitEffects, type DroneHit } from './hitEffects';
 import { damageDrone, moveDrones, spawnDrone, type Drone } from './enemies/drones';
@@ -87,7 +88,7 @@ export class GameScene extends Phaser.Scene {
   private pauseKey?: Phaser.Input.Keyboard.Key;
   private pauseButton!: HTMLButtonElement;
   private touchControls!: TouchControls;
-  private shieldBubble!: Phaser.GameObjects.Arc;
+  private buffEffects!: BuffEffects;
   private readonly progress = new Progress();
   private baseStats = this.progress.stats();
   private stats = this.baseStats;
@@ -269,7 +270,7 @@ export class GameScene extends Phaser.Scene {
     this.snowflake.tryFire(this, step, this.player, this.movementDirection, rate);
     this.bomb.tryFire(this, step, this.player, this.drones, rate);
     moveDrones(this.drones, this.player, step / 1000);
-    this.giftLauncher.move(step, this.drones);
+    this.giftLauncher.move(step);
     this.snowflake.move(step);
     this.giftLauncher.checkHits(this.drones, this.hitDrone);
     this.snowflake.checkHits(this.drones, this.hitDrone);
@@ -324,8 +325,7 @@ export class GameScene extends Phaser.Scene {
     this.player.setDisplaySize(SANTA_SPRITE_WIDTH, SANTA_SPRITE_HEIGHT);
     this.player.setOrigin(0.34, 0.5);
     this.player.setDepth(5);
-    this.shieldBubble = this.add.circle(this.player.x, this.player.y, 62, 0x75d7ff, 0.18)
-      .setStrokeStyle(3, 0xb9efff, 0.7).setDepth(6).setVisible(false);
+    this.buffEffects = new BuffEffects(this);
   }
 
   private bindHud(): void {
@@ -537,12 +537,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private refreshPlayerEffects(): void {
-    const shieldActive = this.buffs.shieldActive(this.survivedMs);
-    const rapidActive = this.buffs.rapidActive(this.survivedMs);
     const recentlyHit = this.survivedMs - this.lastHitAt < HIT_COOLDOWN_MS;
-    this.shieldBubble.setPosition(this.player.x, this.player.y).setVisible(shieldActive);
-    this.player.setTint(rapidActive ? 0xffe26b : 0xffffff);
-    this.player.setAlpha(recentlyHit ? 0.45 : rapidActive ? 0.6 + 0.3 * (1 + Math.sin(this.survivedMs / 90)) / 2 : 1);
+    this.player.setAlpha(recentlyHit ? 0.45 : 1);
+    this.buffEffects.update(this.player, this.buffs, this.survivedMs);
   }
 
   private movePlayer(seconds: number): void {

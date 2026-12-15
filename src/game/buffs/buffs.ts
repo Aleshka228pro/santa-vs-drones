@@ -25,16 +25,15 @@ type Buff = { view: Phaser.GameObjects.Image; type: BuffType; expiresAtMs: numbe
 export class Buffs {
   private pickups: Buff[] = [];
   private spawnTimer = FIRST_BUFF_SPAWN_MS;
-  private shieldHp = 0;
-  private shieldUntilMs = 0;
-  private rapidFireUntilMs = 0;
+  private readonly startedAt: Record<BuffType, number> = {
+    heal: -Infinity, magnet: -Infinity, shield: -Infinity, rapid: -Infinity,
+  };
 
   static preload(scene: Phaser.Scene): void {
     for (const type of BUFF_TYPES) scene.load.image(`buff-${type}`, `./images/buff-${type}.png`);
   }
 
   advance(scene: Phaser.Scene, elapsedMs: number, deltaMs: number, player: Phaser.GameObjects.Image, health: number, maxHealth: number): void {
-    if (this.shieldHp > 0 && elapsedMs >= this.shieldUntilMs) this.shieldHp = 0;
     this.spawnTimer -= deltaMs;
     if (this.spawnTimer <= 0) {
       if (this.pickups.length < MAX_ACTIVE_BUFFS) this.spawn(scene, elapsedMs, player, health, maxHealth);
@@ -72,36 +71,35 @@ export class Buffs {
   }
 
   activate(type: BuffType, elapsedMs: number, health: number, maxHealth: number): number {
+    this.startedAt[type] = elapsedMs;
     if (type === 'heal') return Math.min(maxHealth, health + maxHealth / 4);
-    if (type === 'shield') {
-      this.shieldHp = 1;
-      this.shieldUntilMs = elapsedMs + SHIELD_DURATION_MS;
-    }
-    if (type === 'rapid') this.rapidFireUntilMs = elapsedMs + RAPID_FIRE_DURATION_MS;
     return health;
+  }
+
+  ageMs(type: BuffType, elapsedMs: number): number {
+    return elapsedMs - this.startedAt[type];
   }
 
   absorbHit(elapsedMs: number): boolean {
     if (!this.shieldActive(elapsedMs)) return false;
-    this.shieldHp = 0;
-    this.shieldUntilMs = 0;
+    this.startedAt.shield = -Infinity;
     return true;
   }
 
   shieldActive(elapsedMs: number): boolean {
-    return this.shieldHp > 0 && elapsedMs < this.shieldUntilMs;
+    return elapsedMs < this.startedAt.shield + SHIELD_DURATION_MS;
   }
 
   rapidActive(elapsedMs: number): boolean {
-    return elapsedMs < this.rapidFireUntilMs;
+    return elapsedMs < this.startedAt.rapid + RAPID_FIRE_DURATION_MS;
   }
 
   shieldSeconds(elapsedMs: number): number {
-    return this.shieldActive(elapsedMs) ? Math.ceil((this.shieldUntilMs - elapsedMs) / 1000) : 0;
+    return Math.max(0, Math.ceil((this.startedAt.shield + SHIELD_DURATION_MS - elapsedMs) / 1000));
   }
 
   rapidSeconds(elapsedMs: number): number {
-    return this.rapidActive(elapsedMs) ? Math.ceil((this.rapidFireUntilMs - elapsedMs) / 1000) : 0;
+    return Math.max(0, Math.ceil((this.startedAt.rapid + RAPID_FIRE_DURATION_MS - elapsedMs) / 1000));
   }
 
   fireRateMultiplier(elapsedMs: number): number {

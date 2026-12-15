@@ -19,8 +19,12 @@ type Gift = {
   vy: number;
   remainingMs: number;
   ricochetsLeft: number;
-  target?: Drone;
 };
+
+function giftVelocity(x: number, y: number, target: Drone) {
+  const angle = Math.atan2(target.view.y - y, target.view.x - x);
+  return { vx: Math.cos(angle) * GIFT_SPEED, vy: Math.sin(angle) * GIFT_SPEED };
+}
 
 export function preloadGifts(scene: Phaser.Scene): void {
   for (const key of GIFT_TEXTURE_KEYS) scene.load.image(key, `./images/${key}.png`);
@@ -53,14 +57,11 @@ export class GiftLauncher {
     if (this.fireTimer > 0 || drones.length === 0) return;
     const target = closestDrone(drones, player.x, player.y);
     if (!target) return;
-    const dx = target.view.x - player.x;
-    const dy = target.view.y - player.y;
-    const length = Math.hypot(dx, dy) || 1;
     const giftKey = GIFT_TEXTURE_KEYS[Phaser.Math.Between(0, GIFT_TEXTURE_KEYS.length - 1)];
     const view = scene.add.image(player.x, player.y, giftKey);
     view.setDisplaySize(GIFT_SPRITE_WIDTH, GIFT_SPRITE_WIDTH * view.height / view.width);
     this.gifts.push({
-      view, vx: (dx / length) * GIFT_SPEED, vy: (dy / length) * GIFT_SPEED,
+      view, ...giftVelocity(player.x, player.y, target),
       remainingMs: GIFT_LIFETIME_MS,
       ricochetsLeft: Number(this.level >= GIFT_LAUNCHER_RICOCHET_LEVEL) +
         Number(this.level >= GIFT_LAUNCHER_MAX_LEVEL),
@@ -68,22 +69,9 @@ export class GiftLauncher {
     this.fireTimer = this.delayMs(fireRateMultiplier);
   }
 
-  move(deltaMs: number, drones: Drone[]): void {
+  move(deltaMs: number): void {
     for (let i = this.gifts.length - 1; i >= 0; i--) {
       const gift = this.gifts[i];
-      if (gift.target) {
-        if (!drones.includes(gift.target)) gift.target = closestDrone(drones, gift.view.x, gift.view.y);
-        if (!gift.target) {
-          gift.view.destroy();
-          this.gifts.splice(i, 1);
-          continue;
-        }
-        const dx = gift.target.view.x - gift.view.x;
-        const dy = gift.target.view.y - gift.view.y;
-        const length = Math.hypot(dx, dy) || 1;
-        gift.vx = (dx / length) * GIFT_SPEED;
-        gift.vy = (dy / length) * GIFT_SPEED;
-      }
       gift.view.x += gift.vx * deltaMs / 1000;
       gift.view.y += gift.vy * deltaMs / 1000;
       gift.remainingMs -= deltaMs;
@@ -101,18 +89,16 @@ export class GiftLauncher {
       for (let j = drones.length - 1; j >= 0; j--) {
         const drone = drones[j];
         if (Phaser.Math.Distance.Between(gift.view.x, gift.view.y, drone.view.x, drone.view.y) > drone.radius + 8) continue;
-        let ricocheted = false;
-        if (onHit(j, GIFT_DAMAGE, 'gift')) {
-          if (gift.ricochetsLeft > 0) {
-            gift.ricochetsLeft--;
-            gift.target = closestDrone(drones, gift.view.x, gift.view.y);
-            if (gift.target) {
-              gift.remainingMs = GIFT_LIFETIME_MS;
-              ricocheted = true;
-            }
-          }
-        }
-        if (!ricocheted) {
+        const destroyed = onHit(j, GIFT_DAMAGE, 'gift');
+        const next = destroyed && gift.ricochetsLeft > 0
+          ? closestDrone(drones, gift.view.x, gift.view.y) : undefined;
+        if (next) {
+          const velocity = giftVelocity(gift.view.x, gift.view.y, next);
+          gift.vx = velocity.vx;
+          gift.vy = velocity.vy;
+          gift.ricochetsLeft--;
+          gift.remainingMs = GIFT_LIFETIME_MS;
+        } else {
           gift.view.destroy();
           this.gifts.splice(i, 1);
         }
