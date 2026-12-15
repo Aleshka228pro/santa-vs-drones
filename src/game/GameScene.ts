@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAME_BALANCE } from './balance';
+import { Coins } from './coins';
 import { Buffs, buffInfo, type BuffType } from './buffs/buffs';
 import { BuffEffects } from './buffs/buffEffects';
 import { BONUS_LIMIT, bonuses, RunBonuses, type BonusId } from './buffs/runBonuses';
@@ -34,13 +35,6 @@ const SANTA_SPRITE_WIDTH = 96;
 const SANTA_SPRITE_HEIGHT = 96;
 const REWARD_COINS = 20;
 const SKY_TILE_SIZE = 600;
-// Кадры coins.png слева направо — медь, серебро, золото.
-const COIN_STYLES = [
-  { minXp: 10, frame: 2, radius: 15 },
-  { minXp: 3, frame: 1, radius: 12 },
-  { minXp: 1, frame: 0, radius: 9 },
-];
-type Coin = { view: Phaser.GameObjects.Image; xpReward: number; radius: number };
 type WeaponId = 'gift' | 'snowflake' | 'bomb';
 type Choice = WeaponId | BonusId;
 const CHOICE_LIMIT = 3;
@@ -121,7 +115,7 @@ export class GameScene extends Phaser.Scene {
   private equippedWeapons: WeaponId[] = ['gift'];
   private movementDirection = { x: 1, y: 0 };
   private buffs = new Buffs();
-  private coins: Coin[] = [];
+  private coins!: Coins;
   private health = this.stats.maxHealth;
   private score = 0;
   private bestScore = 0;
@@ -155,7 +149,7 @@ export class GameScene extends Phaser.Scene {
     this.load.image('drone-heavy', './images/drone-heavy.png');
     this.load.image('snowflake', './images/snowflake.png');
     this.load.image('bomb', './images/bomb.png');
-    this.load.spritesheet('coins', './images/coins.png', { frameWidth: 64, frameHeight: 64 });
+    this.load.image('coins', './images/coins.png');
     preloadGifts(this);
     Buffs.preload(this);
   }
@@ -188,8 +182,8 @@ export class GameScene extends Phaser.Scene {
     this.drones = [];
     this.movementDirection = { x: 1, y: 0 };
     this.buffs = new Buffs();
-    this.coins = [];
     this.drawBackground();
+    this.coins = new Coins(this);
     this.createPlayer();
     this.hitEffects = new HitEffects(this);
     this.bindHud();
@@ -615,43 +609,19 @@ export class GameScene extends Phaser.Scene {
     if (!damageDrone(drone, damage)) return false;
     drone.view.destroy();
     this.drones.splice(index, 1);
-    this.dropCoin(x, y, drone.xpReward);
+    this.coins.drop(x, y, drone.xpReward);
     this.score++;
     return true;
   };
 
-  private dropCoin(x: number, y: number, xpReward: number): void {
-    const { frame, radius } = COIN_STYLES.find(style => xpReward >= style.minXp) ?? COIN_STYLES[2];
-    const size = 2 * (radius + 1);
-    const view = this.add.image(x, Phaser.Math.Clamp(y, radius, WORLD_HEIGHT - radius), 'coins', frame)
-      .setDisplaySize(size, size);
-    this.coins.push({ view, xpReward, radius });
-  }
-
   private collectCoins(): void {
-    let reward = 0;
-    const remaining = this.xpNeeded() - this.xp;
-    for (let i = this.coins.length - 1; i >= 0; i--) {
-      const coin = this.coins[i];
-      const pickupRadius = (PLAYER_RADIUS + coin.radius + 3) * this.stats.pickup;
-      const dx = this.player.x - coin.view.x;
-      const dy = this.player.y - coin.view.y;
-      if (dx * dx + dy * dy > pickupRadius * pickupRadius) continue;
-      coin.view.destroy();
-      this.coins.splice(i, 1);
-      reward += coin.xpReward;
-      if (reward >= remaining) break;
-    }
+    const reward = this.coins.collect(this.player.x, this.player.y, this.stats.pickup, this.xpNeeded() - this.xp);
     if (reward) this.gainExperience(reward);
   }
 
   private collectAllCoins(): void {
-    const count = this.coins.length;
-    if (count === 0) return;
-    const xpReward = this.coins.reduce((total, coin) => total + coin.xpReward, 0);
-    for (const coin of this.coins) coin.view.destroy();
-    this.coins = [];
-    this.gainExperience(xpReward);
+    const reward = this.coins.collectAll();
+    if (reward) this.gainExperience(reward);
   }
 
   private gainExperience(xpReward: number): void {
@@ -705,7 +675,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private showRewardMenu(): void {
-    this.reward = this.buffs.levelReward(this.health, this.stats.maxHealth, this.coins.length > 0);
+    this.reward = this.buffs.levelReward(this.health, this.stats.maxHealth, this.coins.available);
     const buff = buffInfo[this.reward];
     const panel = this.createPanel(`Уровень ${this.level}`, 'Всё прокачано! Выбери награду');
     panel.classList.add('level-panel');
