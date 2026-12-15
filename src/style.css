@@ -207,15 +207,13 @@ body { overflow: hidden; }
 .shield-timer { color: #a7e7ff; }
 .rapid-timer { color: #ffe184; }
 .buff-icon {
-  display: grid;
-  place-items: center;
   width: 30px;
   height: 30px;
-  border-radius: 6px;
-  background: #327fa4;
-  color: #fff;
+  flex: none;
+  transform: scale(1.4);
 }
-.rapid-timer .buff-icon { background: #b78325; }
+.buff-icon.shield { transform: scale(1.05); }
+.buff-icon.heal { transform: scale(1.25); }
 @media (max-width: 760px), (max-height: 500px) {
   .active-buffs {
     top: 6px;
@@ -446,13 +444,6 @@ canvas { display: block; touch-action: none; }
   width: 42px;
   height: 42px;
   flex: none;
-  border-radius: 50%;
-  font-size: 25px;
-  border: 2px solid #ffffff99;
 }
-.reward-icon.heal { background: #37ad6b; }
-.reward-icon.shield { background: #4a9fce; }
-.reward-icon.rapid { background: #ba7d12; }
-.reward-icon.magnet { background: #8650bc; }
-.reward-icon:has(.coin) { border: none; }
+.buff-icon ~ kbd,
 .reward-icon ~ kbd { margin-left: auto; }

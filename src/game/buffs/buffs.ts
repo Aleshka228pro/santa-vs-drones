@@ -15,12 +15,12 @@ const BUFF_TYPES = ['heal', 'shield', 'rapid', 'magnet'] as const;
 
 export type BuffType = typeof BUFF_TYPES[number];
 export const buffInfo = {
-  heal: { name: 'Лечение', symbol: '+', detail: 'Восстановить 25% максимального здоровья' },
-  shield: { name: 'Щит', symbol: '◆', detail: `Защита от одного удара на ${SHIELD_DURATION_MS / 1000} с` },
-  rapid: { name: 'Ускорение', symbol: '⚡', detail: `+50% к скорострельности на ${RAPID_FIRE_DURATION_MS / 1000} с` },
-  magnet: { name: 'Магнит', symbol: '🧲', detail: 'Собрать все монеты на карте' },
+  heal: { name: 'Аптечка', size: 56, detail: 'Восстановить 25% максимального здоровья' },
+  shield: { name: 'Щит', size: 46, detail: `Защита от одного удара на ${SHIELD_DURATION_MS / 1000} с` },
+  rapid: { name: 'Скорострельность', size: 62, detail: `+50% к скорострельности на ${RAPID_FIRE_DURATION_MS / 1000} с` },
+  magnet: { name: 'Магнит', size: 62, detail: 'Собрать все монеты на карте' },
 };
-type Buff = { view: Phaser.GameObjects.Container; type: BuffType; expiresAtMs: number };
+type Buff = { view: Phaser.GameObjects.Image; type: BuffType; expiresAtMs: number };
 
 export class Buffs {
   private pickups: Buff[] = [];
@@ -28,6 +28,10 @@ export class Buffs {
   private shieldHp = 0;
   private shieldUntilMs = 0;
   private rapidFireUntilMs = 0;
+
+  static preload(scene: Phaser.Scene): void {
+    for (const type of BUFF_TYPES) scene.load.image(`buff-${type}`, `./images/buff-${type}.png`);
+  }
 
   advance(scene: Phaser.Scene, elapsedMs: number, deltaMs: number, player: Phaser.GameObjects.Image, health: number, maxHealth: number): void {
     if (this.shieldHp > 0 && elapsedMs >= this.shieldUntilMs) this.shieldHp = 0;
@@ -122,14 +126,9 @@ export class Buffs {
       if (Phaser.Math.Distance.Between(x, y, player.x, player.y) >= 90) break;
     }
 
-    const color = type === 'heal' ? 0x37ad6b : type === 'shield' ? 0x4a9fce :
-      type === 'rapid' ? 0xe9a842 : 0x9a67cb;
-    const symbol = buffInfo[type].symbol;
-    const icon = scene.add.circle(0, 0, BUFF_RADIUS, color).setStrokeStyle(3, 0xffffff);
-    const label = scene.add.text(0, 0, symbol, {
-      fontFamily: 'Arial', fontSize: '24px', fontStyle: 'bold', color: '#ffffff',
-    }).setOrigin(0.5);
-    const view = scene.add.container(x, y, [icon, label]).setDepth(4);
+    // Размер учитывает прозрачные поля PNG. Радиус подбора общий для всех усилений.
+    const size = buffInfo[type].size;
+    const view = scene.add.image(x, y, `buff-${type}`).setDisplaySize(size, size).setDepth(4);
     this.pickups.push({ view, type, expiresAtMs: elapsedMs + BUFF_LIFETIME_MS });
   }
 }

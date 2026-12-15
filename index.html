@@ -40,7 +40,7 @@
         <p><b>Движение</b> — WASD или веди пальцем по полю. Для паузы нажми P или кнопку на экране.</p>
         <p><b>Стрельба автоматическая.</b> Подаркомёт и Бомба выбирают ближайшую цель. Снежинка летит в сторону движения.</p>
         <p><b>Собирай монеты.</b> Они дают опыт и остаются в кошельке для покупок. При повышении уровня выбери один из трёх вариантов. Уже взятые оружие и бонусы чаще появляются в списке. После полной прокачки выбирай временное усиление или 20 монет.</p>
-        <p><b>Усиления.</b> Крест лечит на 25%, щит блокирует один удар, молния ускоряет стрельбу, магнит собирает все монеты.</p>
+        <p><b>Усиления.</b> Аптечка восстанавливает 25% максимального здоровья, щит блокирует один удар, молния ускоряет стрельбу, магнит собирает все монеты.</p>
         <button class="back">Назад</button>
       </section>
       <p id="save-warning" hidden>Хранилище недоступно. Прогресс сохранится только до закрытия страницы.</p>
@@ -108,8 +108,8 @@
         </header>
         <div id="game-field">
           <div id="active-buffs" class="active-buffs" aria-label="Активные усиления">
-            <div id="shield-timer" class="buff-timer shield-timer" hidden><span class="buff-icon">◆</span><span>⏱ <span id="shield-seconds"></span> с</span></div>
-            <div id="rapid-timer" class="buff-timer rapid-timer" hidden><span class="buff-icon">⚡</span><span>⏱ <span id="rapid-seconds"></span> с</span></div>
+            <div id="shield-timer" class="buff-timer shield-timer" hidden><img class="buff-icon shield" src="./images/buff-shield.png" alt="Щит"><span>⏱ <span id="shield-seconds"></span> с</span></div>
+            <div id="rapid-timer" class="buff-timer rapid-timer" hidden><img class="buff-icon rapid" src="./images/buff-rapid.png" alt="Скорострельность"><span>⏱ <span id="rapid-seconds"></span> с</span></div>
           </div>
           <div id="touch-joystick" class="touch-joystick" aria-label="Джойстик движения">
             <div id="touch-stick" class="touch-stick"></div>

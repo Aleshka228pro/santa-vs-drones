@@ -149,6 +149,7 @@ export class GameScene extends Phaser.Scene {
     this.load.image('snowflake', './images/snowflake.png');
     this.load.image('bomb', './images/bomb.png');
     preloadGifts(this);
+    Buffs.preload(this);
   }
 
   create(data?: { autoStart?: boolean }): void {
@@ -709,7 +710,7 @@ export class GameScene extends Phaser.Scene {
     list.className = 'choices';
     list.innerHTML = `
       <button class="bonus-choice" data-choice="${this.reward}">
-        <span class="reward-icon ${this.reward}">${buff.symbol}</span>
+        <img class="buff-icon ${this.reward}" src="./images/buff-${this.reward}.png" alt="">
         <span><strong>${buff.name}</strong><small>${buff.detail}</small></span><kbd>1</kbd>
       </button>
       <button data-choice="coins">
