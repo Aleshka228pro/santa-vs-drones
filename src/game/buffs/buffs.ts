@@ -13,7 +13,13 @@ const RAPID_FIRE_DURATION_MS = 5000;
 const RAPID_FIRE_MULTIPLIER = 1.5;
 const BUFF_TYPES = ['heal', 'shield', 'rapid', 'magnet'] as const;
 
-type BuffType = typeof BUFF_TYPES[number];
+export type BuffType = typeof BUFF_TYPES[number];
+export const buffInfo = {
+  heal: { name: 'Лечение', symbol: '+', detail: 'Восстановить 25% максимального здоровья' },
+  shield: { name: 'Щит', symbol: '◆', detail: `Защита от одного удара на ${SHIELD_DURATION_MS / 1000} с` },
+  rapid: { name: 'Ускорение', symbol: '⚡', detail: `+50% к скорострельности на ${RAPID_FIRE_DURATION_MS / 1000} с` },
+  magnet: { name: 'Магнит', symbol: '🧲', detail: 'Собрать все монеты на карте' },
+};
 type Buff = { view: Phaser.GameObjects.Container; type: BuffType; expiresAtMs: number };
 
 export class Buffs {
@@ -46,20 +52,29 @@ export class Buffs {
       if (Phaser.Math.Distance.Between(player.x, player.y, buff.view.x, buff.view.y) > PLAYER_RADIUS + BUFF_RADIUS) continue;
       if (buff.type === 'heal' && health === maxHealth) continue;
 
-      if (buff.type === 'heal') health = Math.min(maxHealth, health + maxHealth / 4);
-      if (buff.type === 'shield') {
-        this.shieldHp = 1;
-        this.shieldUntilMs = elapsedMs + SHIELD_DURATION_MS;
-      }
-      if (buff.type === 'rapid') {
-        this.rapidFireUntilMs = elapsedMs + RAPID_FIRE_DURATION_MS;
-        rapidStarted = true;
-      }
+      health = this.activate(buff.type, elapsedMs, health, maxHealth);
+      if (buff.type === 'rapid') rapidStarted = true;
       if (buff.type === 'magnet') magnetCollected = true;
       buff.view.destroy();
       this.pickups.splice(i, 1);
     }
     return { health, rapidStarted, magnetCollected };
+  }
+
+  levelReward(health: number, maxHealth: number, hasCoins: boolean): BuffType {
+    const options = BUFF_TYPES.filter(type =>
+      (type !== 'heal' || health < maxHealth) && (type !== 'magnet' || hasCoins));
+    return Phaser.Utils.Array.GetRandom(options);
+  }
+
+  activate(type: BuffType, elapsedMs: number, health: number, maxHealth: number): number {
+    if (type === 'heal') return Math.min(maxHealth, health + maxHealth / 4);
+    if (type === 'shield') {
+      this.shieldHp = 1;
+      this.shieldUntilMs = elapsedMs + SHIELD_DURATION_MS;
+    }
+    if (type === 'rapid') this.rapidFireUntilMs = elapsedMs + RAPID_FIRE_DURATION_MS;
+    return health;
   }
 
   absorbHit(elapsedMs: number): boolean {
@@ -109,7 +124,7 @@ export class Buffs {
 
     const color = type === 'heal' ? 0x37ad6b : type === 'shield' ? 0x4a9fce :
       type === 'rapid' ? 0xe9a842 : 0x9a67cb;
-    const symbol = type === 'heal' ? '+' : type === 'shield' ? '◆' : type === 'rapid' ? '⚡' : '🧲';
+    const symbol = buffInfo[type].symbol;
     const icon = scene.add.circle(0, 0, BUFF_RADIUS, color).setStrokeStyle(3, 0xffffff);
     const label = scene.add.text(0, 0, symbol, {
       fontFamily: 'Arial', fontSize: '24px', fontStyle: 'bold', color: '#ffffff',

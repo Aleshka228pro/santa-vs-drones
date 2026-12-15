@@ -39,7 +39,7 @@
         <p><b>Продержись как можно дольше.</b> Облетай дронов. За каждую секунду получаешь 1 очко, за сбитого дрона — 10.</p>
         <p><b>Движение</b> — WASD или веди пальцем по полю. Для паузы нажми P или кнопку на экране.</p>
         <p><b>Стрельба автоматическая.</b> Подаркомёт и Бомба выбирают ближайшую цель. Снежинка летит в сторону движения.</p>
-        <p><b>Собирай монеты.</b> Они дают опыт и остаются в кошельке для покупок. При повышении уровня выбери один из трёх вариантов. Уже взятые оружие и бонусы чаще появляются в списке.</p>
+        <p><b>Собирай монеты.</b> Они дают опыт и остаются в кошельке для покупок. При повышении уровня выбери один из трёх вариантов. Уже взятые оружие и бонусы чаще появляются в списке. После полной прокачки выбирай временное усиление или 20 монет.</p>
         <p><b>Усиления.</b> Крест лечит на 25%, щит блокирует один удар, молния ускоряет стрельбу, магнит собирает все монеты.</p>
         <button class="back">Назад</button>
       </section>
@@ -48,16 +48,16 @@
     <main id="app" inert>
       <div id="game">
         <header id="hud">
-          <div class="hud-top">
-            <div class="hud-stats">
-              <div class="health">
-                <progress id="health-bar" value="70" max="70" aria-label="Здоровье"></progress>
-                <span id="health-text">70 / 70</span>
-              </div>
-              <span id="score"></span>
-              <span id="best-score"></span>
-              <span id="timer"></span>
+          <div class="health meter">
+            <progress id="health-bar" value="70" max="70" aria-label="Здоровье"></progress>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22 3 13C-4 5 6-2 12 5c6-7 16 0 9 8Z"/></svg>
+            <span id="health-text">70 / 70</span>
+          </div>
+          <div class="experience meter">
+            <div id="xp-track" role="progressbar" aria-label="Опыт до следующего уровня" aria-valuemin="0">
+              <div id="xp-fill"></div>
             </div>
+            <span id="level"></span><span id="xp-text"></span>
           </div>
           <div class="loadout">
             <div class="loadout-group" aria-label="Оружие">
@@ -81,17 +81,32 @@
               </div>
             </div>
           </div>
-          <div class="hud-bottom">
-            <span id="level"></span>
-            <div id="xp-track" class="xp-track" role="progressbar" aria-label="Опыт до следующего уровня" aria-valuemin="0">
-              <div id="xp-fill"></div>
+          <div class="hud-stats">
+            <div class="stat clock" title="Время">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+              <span>Время</span><strong id="timer"></strong>
             </div>
-            <span id="xp-text"></span>
-            <span id="coins"></span>
+            <div class="stat points" title="Очки">
+              <svg viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></svg>
+              <span>Очки</span><strong id="score"></strong>
+            </div>
+            <div class="stat trophy" title="Рекорд">
+              <svg viewBox="0 0 24 24"><path d="M6 3h12v5C18 18 6 18 6 8ZM6 5H2Q2 12 8 12M18 5H22Q22 12 16 12M12 16V21M7 21H17"/></svg>
+              <span>Рекорд</span><strong id="best-score"></strong>
+            </div>
+            <div class="stat kills" title="Сбито дронов">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6M12 11v2"/></svg>
+              <span>Сбито</span><strong id="kills"></strong>
+            </div>
+            <div class="stat money" title="Монеты за забег">
+              <i class="coin"></i><span>Монеты</span><strong id="coins"></strong>
+            </div>
           </div>
+          <button id="touch-pause" type="button" aria-label="Пауза" title="Пауза (P)">
+            <svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/><path d="M6 3l15 9-15 9Z"/></svg>
+          </button>
         </header>
         <div id="game-field">
-          <button id="touch-pause" class="touch-pause" type="button" aria-label="Пауза">Пауза</button>
           <div id="active-buffs" class="active-buffs" aria-label="Активные усиления">
             <div id="shield-timer" class="buff-timer shield-timer" hidden><span class="buff-icon">◆</span><span>⏱ <span id="shield-seconds"></span> с</span></div>
             <div id="rapid-timer" class="buff-timer rapid-timer" hidden><span class="buff-icon">⚡</span><span>⏱ <span id="rapid-seconds"></span> с</span></div>

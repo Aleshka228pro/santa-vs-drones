@@ -68,6 +68,7 @@ export function moveDrones(drones: Drone[], player: Phaser.GameObjects.Image, se
 
 function separateDrones(drones: Drone[]): void {
   for (let pass = 0; pass < DRONE_SEPARATION_PASSES; pass++) {
+    let moved = false;
     for (let i = 0; i < drones.length; i++) {
       const a = drones[i].view;
       for (let j = i + 1; j < drones.length; j++) {
@@ -77,6 +78,7 @@ function separateDrones(drones: Drone[]): void {
         let dy = a.y - b.y;
         const distanceSquared = dx * dx + dy * dy;
         if (distanceSquared >= minDistance ** 2) continue;
+        moved = true;
         const distance = Math.sqrt(distanceSquared);
         if (distance === 0) {
           const angle = i * 2.4 + j * 1.7;
@@ -94,9 +96,15 @@ function separateDrones(drones: Drone[]): void {
       }
     }
     for (const drone of drones) {
-      drone.view.x = Phaser.Math.Clamp(drone.view.x, drone.radius, WORLD_WIDTH - drone.radius);
-      drone.view.y = Phaser.Math.Clamp(drone.view.y, drone.radius, WORLD_HEIGHT - drone.radius);
+      const { view, radius } = drone;
+      const x = Phaser.Math.Clamp(view.x, radius, WORLD_WIDTH - radius);
+      const y = Phaser.Math.Clamp(view.y, radius, WORLD_HEIGHT - radius);
+      if (x !== view.x || y !== view.y) {
+        view.setPosition(x, y);
+        moved = true;
+      }
     }
+    if (!moved) break;
   }
 }
 

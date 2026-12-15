@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { GAME_BALANCE } from './balance';
-import { Buffs } from './buffs/buffs';
+import { Buffs, buffInfo, type BuffType } from './buffs/buffs';
 import { BONUS_LIMIT, bonuses, RunBonuses, type BonusId } from './buffs/runBonuses';
 import { HitEffects, type DroneHit } from './hitEffects';
 import { damageDrone, moveDrones, spawnDrone, type Drone } from './enemies/drones';
@@ -31,7 +31,8 @@ const HEAVY_DRONE_MIN_INTERVAL_MS = 10_000;
 const HEAVY_DRONE_MAX_INTERVAL_MS = 18_000;
 const SANTA_SPRITE_WIDTH = 96;
 const SANTA_SPRITE_HEIGHT = 96;
-const BACKGROUND_STARS = 340;
+const REWARD_COINS = 20;
+const SKY_TILE_SIZE = 600;
 type Coin = { view: Phaser.GameObjects.Arc; xpReward: number; radius: number };
 type WeaponId = 'gift' | 'snowflake' | 'bomb';
 type Choice = WeaponId | BonusId;
@@ -78,6 +79,7 @@ export class GameScene extends Phaser.Scene {
   private runBonuses = new RunBonuses();
   private bonusSlots: HTMLElement[] = [];
   private pauseKey?: Phaser.Input.Keyboard.Key;
+  private pauseButton!: HTMLButtonElement;
   private touchControls!: TouchControls;
   private shieldBubble!: Phaser.GameObjects.Arc;
   private readonly progress = new Progress();
@@ -90,6 +92,11 @@ export class GameScene extends Phaser.Scene {
   private bestScoreDisplay!: HTMLElement;
   private timerDisplay!: HTMLElement;
   private coinsDisplay!: HTMLElement;
+  private killsDisplay!: HTMLElement;
+  private lastHud?: {
+    seconds: number; score: number; coins: number; health: number; max: number;
+    xp: number; level: number; shield: number; rapid: number;
+  };
   private shieldTimerDisplay!: HTMLElement;
   private shieldSecondsDisplay!: HTMLElement;
   private rapidTimerDisplay!: HTMLElement;
@@ -128,6 +135,7 @@ export class GameScene extends Phaser.Scene {
   private started = false;
   private initialWavePending = true;
   private upgradeChoices: Choice[] = [];
+  private reward?: BuffType;
 
   constructor() {
     super('GameScene');
@@ -145,6 +153,8 @@ export class GameScene extends Phaser.Scene {
 
   create(data?: { autoStart?: boolean }): void {
     this.runBonuses = new RunBonuses();
+    this.lastHud = undefined;
+    this.reward = undefined;
     this.score = 0;
     this.bestScore = Math.max(this.bestScore, this.readBestScore());
     this.totalCoins = 0;
@@ -222,7 +232,6 @@ export class GameScene extends Phaser.Scene {
     this.survivedMs += step;
     this.regenerate(step);
     this.hitEffects.advance(step);
-    this.refreshHud();
     this.movePlayer(step / 1000);
     this.buffs.advance(this, this.survivedMs, step, this.player, this.health, this.stats.maxHealth);
     if (this.initialWavePending) {
@@ -261,23 +270,42 @@ export class GameScene extends Phaser.Scene {
     this.health = collected.health;
     if (collected.rapidStarted) this.shortenFireTimers();
     if (collected.magnetCollected) this.collectAllCoins();
-    this.refreshHud();
-    if (this.upgradeOpen) {
-      this.refreshPlayerEffects();
-      return;
-    }
-    this.checkPlayerHits();
+    if (!this.upgradeOpen) this.checkPlayerHits();
     if (this.gameOver) return;
-    this.collectCoins();
+    if (!this.upgradeOpen) this.collectCoins();
+    this.refreshHud();
     this.refreshPlayerEffects();
   }
 
   private drawBackground(): void {
-    this.add.rectangle(WORLD_WIDTH / 2, WORLD_HEIGHT / 2, WORLD_WIDTH, WORLD_HEIGHT, 0x10233d);
-    for (let i = 0; i < BACKGROUND_STARS; i++) {
-      const x = (i * 173 + 41) % WORLD_WIDTH;
-      const y = (i * 97 + 23) % WORLD_HEIGHT;
-      this.add.circle(x, y, i % 4 === 0 ? 2 : 1, 0xb8d7ed, 0.48);
+    // Одна текстура на все забеги вместо сотен отдельных объектов-звёзд.
+    const size = SKY_TILE_SIZE;
+    if (!this.textures.exists('night-sky')) {
+      const texture = this.textures.createCanvas('night-sky', size, size);
+      if (!texture) throw new Error('Sky texture is unavailable.');
+      const ctx = texture.getContext();
+      ctx.fillStyle = '#10233d';
+      ctx.fillRect(0, 0, size, size);
+      const random = new Phaser.Math.RandomDataGenerator(['winter']);
+      for (let i = 0; i < 32; i++) {
+        const x = random.between(6, size - 6), y = random.between(6, size - 6);
+        ctx.fillStyle = i % 5 === 0 ? '#99d6ff' : '#56789a';
+        ctx.beginPath();
+        ctx.arc(x, y, i % 5 === 0 ? 1.7 : 1, 0, 2 * Math.PI);
+        ctx.fill();
+        if (i % 10 === 0) {
+          ctx.fillStyle = '#75bbfa77';
+          ctx.fillRect(x - 5, y, 11, 1);
+          ctx.fillRect(x, y - 5, 1, 11);
+        }
+      }
+      texture.refresh();
+    }
+    for (let y = 0; y < WORLD_HEIGHT; y += size) {
+      for (let x = 0; x < WORLD_WIDTH; x += size) {
+        this.add.image(x + size / 2, y + size / 2, 'night-sky')
+          .setFlip(x % (size * 2) === 0, y % (size * 2) === 0);
+      }
     }
     this.add.rectangle(WORLD_WIDTH / 2, WORLD_HEIGHT / 2, WORLD_WIDTH - 4, WORLD_HEIGHT - 4, 0x10233d, 0)
       .setStrokeStyle(5, 0x80b8d3);
@@ -299,11 +327,14 @@ export class GameScene extends Phaser.Scene {
       return element;
     };
     this.healthDisplay = get('health-text');
+    this.pauseButton = get('touch-pause') as HTMLButtonElement;
+    this.refreshPauseButton();
     this.healthBar = get('health-bar') as HTMLProgressElement;
     this.scoreDisplay = get('score');
     this.bestScoreDisplay = get('best-score');
     this.timerDisplay = get('timer');
     this.coinsDisplay = get('coins');
+    this.killsDisplay = get('kills');
     this.shieldTimerDisplay = get('shield-timer');
     this.shieldSecondsDisplay = get('shield-seconds');
     this.rapidTimerDisplay = get('rapid-timer');
@@ -369,6 +400,14 @@ export class GameScene extends Phaser.Scene {
 
   private refreshHud(): void {
     const seconds = Math.floor(this.survivedMs / 1000);
+    const shield = this.buffs.shieldSeconds(this.survivedMs);
+    const rapid = this.buffs.rapidSeconds(this.survivedMs);
+    const prev = this.lastHud;
+    if (prev && prev.seconds === seconds && prev.score === this.score && prev.coins === this.totalCoins &&
+        prev.health === this.health && prev.max === this.stats.maxHealth && prev.xp === this.xp &&
+        prev.level === this.level && prev.shield === shield && prev.rapid === rapid) return;
+    this.lastHud = { seconds, shield, rapid, score: this.score, coins: this.totalCoins,
+      health: this.health, max: this.stats.maxHealth, xp: this.xp, level: this.level };
     const points = this.currentPoints();
     const needed = this.xpNeeded();
     const visibleXp = Math.min(this.xp, needed);
@@ -377,18 +416,21 @@ export class GameScene extends Phaser.Scene {
       this.healthBar.value = this.health;
       setHudText(this.healthDisplay, `${this.health.toLocaleString('ru-RU')} / ${this.stats.maxHealth}`);
     }
-    setHudText(this.scoreDisplay, `Очки: ${points}`);
-    setHudText(this.bestScoreDisplay, `Рекорд: ${Math.max(this.bestScore, points)}`);
-    setHudText(this.timerDisplay, `Время: ${this.formatTime(seconds)}`);
-    setHudText(this.coinsDisplay, `Монеты: ${this.totalCoins}  •  Сбито: ${this.score}`);
-    const shieldActive = this.buffs.shieldActive(this.survivedMs);
-    const rapidActive = this.buffs.rapidActive(this.survivedMs);
-    if (this.shieldTimerDisplay.hidden !== !shieldActive) this.shieldTimerDisplay.hidden = !shieldActive;
-    if (this.rapidTimerDisplay.hidden !== !rapidActive) this.rapidTimerDisplay.hidden = !rapidActive;
-    if (shieldActive) setHudText(this.shieldSecondsDisplay, String(this.buffs.shieldSeconds(this.survivedMs)));
-    if (rapidActive) setHudText(this.rapidSecondsDisplay, String(this.buffs.rapidSeconds(this.survivedMs)));
-    setHudText(this.levelDisplay, `Уровень ${this.level}`);
-    setHudText(this.xpText, `Опыт ${visibleXp}/${needed}`);
+    setHudText(this.scoreDisplay, String(points));
+    setHudText(this.bestScoreDisplay, String(Math.max(this.bestScore, points)));
+    setHudText(this.timerDisplay, this.formatTime(seconds));
+    setHudText(this.coinsDisplay, String(this.totalCoins));
+    setHudText(this.killsDisplay, String(this.score));
+    if (prev?.shield !== shield) {
+      this.shieldTimerDisplay.hidden = !shield;
+      setHudText(this.shieldSecondsDisplay, String(shield));
+    }
+    if (prev?.rapid !== rapid) {
+      this.rapidTimerDisplay.hidden = !rapid;
+      setHudText(this.rapidSecondsDisplay, String(rapid));
+    }
+    setHudText(this.levelDisplay, `Ур. ${this.level}`);
+    setHudText(this.xpText, `${visibleXp} / ${needed}`);
     const xpWidth = `${(visibleXp / needed) * 100}%`;
     if (this.xpFill.style.width !== xpWidth) this.xpFill.style.width = xpWidth;
     if (this.xpTrack.getAttribute('aria-valuenow') !== String(visibleXp)) this.xpTrack.setAttribute('aria-valuenow', String(visibleXp));
@@ -465,12 +507,21 @@ export class GameScene extends Phaser.Scene {
   private togglePause(): void {
     this.paused = !this.paused;
     this.time.paused = this.paused;
+    this.refreshPauseButton();
     if (this.paused) {
       this.showMenu('Пауза', 'Нажми P, чтобы продолжить. Если завершишь забег, монеты сохранятся.', 'Продолжить', () => this.togglePause(),
         [{ label: 'Завершить забег', action: () => this.endGame() }]);
     } else {
       this.removeOverlay();
     }
+  }
+
+  private refreshPauseButton(): void {
+    const label = this.paused ? 'Продолжить' : 'Пауза';
+    this.pauseButton.disabled = this.gameOver || this.upgradeOpen;
+    this.pauseButton.classList.toggle('paused', this.paused);
+    this.pauseButton.setAttribute('aria-label', label);
+    this.pauseButton.title = label + ' (P)';
   }
 
   private formatTime(seconds: number): string {
@@ -574,15 +625,20 @@ export class GameScene extends Phaser.Scene {
   }
 
   private collectCoins(): void {
+    let reward = 0;
+    const remaining = this.xpNeeded() - this.xp;
     for (let i = this.coins.length - 1; i >= 0; i--) {
       const coin = this.coins[i];
       const pickupRadius = (PLAYER_RADIUS + coin.radius + 3) * this.stats.pickup;
-      if (Phaser.Math.Distance.Between(this.player.x, this.player.y, coin.view.x, coin.view.y) > pickupRadius) continue;
+      const dx = this.player.x - coin.view.x;
+      const dy = this.player.y - coin.view.y;
+      if (dx * dx + dy * dy > pickupRadius * pickupRadius) continue;
       coin.view.destroy();
       this.coins.splice(i, 1);
-      this.gainExperience(coin.xpReward);
-      if (this.upgradeOpen) break;
+      reward += coin.xpReward;
+      if (reward >= remaining) break;
     }
+    if (reward) this.gainExperience(reward);
   }
 
   private collectAllCoins(): void {
@@ -607,6 +663,7 @@ export class GameScene extends Phaser.Scene {
       this.level++;
       this.showUpgradeMenu();
     }
+    if (this.pauseButton.disabled !== this.upgradeOpen) this.refreshPauseButton();
     this.refreshHud();
   }
 
@@ -618,8 +675,11 @@ export class GameScene extends Phaser.Scene {
     available.push(...this.runBonuses.available());
     const owned = new Set<Choice>([...this.equippedWeapons, ...this.runBonuses.levels.keys()]);
     this.upgradeChoices = drawChoices(this.level, available, owned);
-    if (!this.upgradeChoices.length) return;
     this.upgradeOpen = true;
+    if (!this.upgradeChoices.length) {
+      this.showRewardMenu();
+      return;
+    }
     const panel = this.createPanel(`Уровень ${this.level}`, 'Выбери одно улучшение до конца забега');
     panel.classList.add('level-panel');
     const list = document.createElement('div');
@@ -638,6 +698,49 @@ export class GameScene extends Phaser.Scene {
       list.append(button);
     });
     panel.append(list);
+  }
+
+  private showRewardMenu(): void {
+    this.reward = this.buffs.levelReward(this.health, this.stats.maxHealth, this.coins.length > 0);
+    const buff = buffInfo[this.reward];
+    const panel = this.createPanel(`Уровень ${this.level}`, 'Всё прокачано! Выбери награду');
+    panel.classList.add('level-panel');
+    const list = document.createElement('div');
+    list.className = 'choices';
+    list.innerHTML = `
+      <button class="bonus-choice" data-choice="${this.reward}">
+        <span class="reward-icon ${this.reward}">${buff.symbol}</span>
+        <span><strong>${buff.name}</strong><small>${buff.detail}</small></span><kbd>1</kbd>
+      </button>
+      <button data-choice="coins">
+        <span class="reward-icon"><i class="coin"></i></span>
+        <span><strong>+${REWARD_COINS} монет</strong><small>Сразу в кошелёк без опыта</small></span><kbd>2</kbd>
+      </button>`;
+    list.querySelectorAll('button').forEach((button, index) => {
+      button.onclick = () => this.chooseUpgrade(index);
+    });
+    panel.append(list);
+  }
+
+  private takeReward(index: number): void {
+    if (!this.reward || (index !== 0 && index !== 1)) return;
+    const reward = this.reward;
+    this.reward = undefined;
+    this.upgradeOpen = false;
+    this.removeOverlay();
+    if (index === 1) {
+      this.progress.earn(REWARD_COINS);
+      this.totalCoins += REWARD_COINS;
+    } else {
+      this.health = this.buffs.activate(reward, this.survivedMs, this.health, this.stats.maxHealth);
+      if (reward === 'rapid') this.shortenFireTimers();
+      this.refreshPlayerEffects();
+      if (reward === 'magnet') {
+        this.collectAllCoins();
+        return;
+      }
+    }
+    this.processLevelUps();
   }
 
   private choiceDetails(id: Choice): [number, number, string] {
@@ -692,6 +795,10 @@ export class GameScene extends Phaser.Scene {
 
   private chooseUpgrade(index: number): void {
     if (!this.upgradeOpen) return;
+    if (this.reward) {
+      this.takeReward(index);
+      return;
+    }
     const choice = this.upgradeChoices[index];
     if (!choice) return;
     if (choice === 'gift' || choice === 'snowflake' || choice === 'bomb') {
@@ -714,6 +821,7 @@ export class GameScene extends Phaser.Scene {
 
   private endGame(): void {
     this.gameOver = true;
+    this.refreshPauseButton();
     const seconds = Math.floor(this.survivedMs / 1000);
     const points = this.currentPoints();
     if (points > this.bestScore) {
