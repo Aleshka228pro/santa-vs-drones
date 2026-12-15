@@ -173,10 +173,10 @@
 #rules p { text-align: left; }
 #rules b { color: #ffdf71; }
 #lobby .back { margin: auto; min-width: 144px; background: #234b87; }
-#offers { display: grid; gap: 8px; }
+#offers { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .offer {
   display: grid;
-  grid-template-columns: 44px 1fr 72px 110px;
+  grid-template-columns: 44px minmax(0, 1fr) 72px 110px;
   align-items: center;
   text-align: left;
   background: #163662;
@@ -185,6 +185,7 @@
   padding: 12px;
   gap: 12px;
 }
+.offer strong { overflow-wrap: anywhere; }
 .offer svg { width: 84%; justify-self: center; filter: drop-shadow(0 3px 0 #091933); color: #ff9959; }
 .offer.fireRate svg { color: #ffdb4f; }
 .offer.armor svg { color: #78ddff; }
@@ -192,14 +193,18 @@
 .offer.health svg { color: #ff516d; }
 .offer.pickup svg { color: #d7a5ff; }
 .offer.regen svg { color: #73f5ab; }
-#workshop { margin-block: auto; }
+#workshop { flex: none; margin-block: auto; }
 #lobby:has(#workshop:not([hidden])) { gap: 14px; }
+@media (min-width: 880px) {
+  #workshop { width: min(100%, 1000px); padding-inline: 16px; }
+  #offers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .offer { grid-template-columns: 36px minmax(0, 1fr) 62px 94px; gap: 9px; padding-inline: 10px; }
+}
 @media (max-height: 920px) {
   #workshop { padding-block: 14px; }
   #workshop p { margin-block: 8px; }
   #offers { gap: 5px; }
   #offers .offer { padding-block: 6px; }
-  #offers button { height: 42px; }
 }
 .offer small { display: block; color: #bee1ff; margin-top: 4px; }
 .ranks { text-align: center; font-size: 14px; }
@@ -232,12 +237,12 @@
   .sheet { padding: 16px 9px; border-radius: 18px; }
   .sheet h2 { font-size: 25px; }
   .sheet p { font-size: 14px; }
-  .offer { grid-template-columns: 26px 1fr 43px 77px; gap: 6px; font-size: 14px; padding: 10px 6px; }
+  .offer { grid-template-columns: 26px minmax(0, 1fr) 43px 77px; gap: 6px; font-size: 14px; padding: 10px 6px; }
   .offer small { font-size: 12px; }
   .ranks { font-size: 12px; }
 }
 @media (max-width: 370px) {
-  .offer { grid-template-columns: 1fr 42px 74px; }
+  .offer { grid-template-columns: minmax(0, 1fr) 42px 74px; }
   .offer svg, .counter span { display: none; }
 }
 @media (max-height: 700px) {
