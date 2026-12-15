@@ -81,7 +81,7 @@ npm.cmd run build
 - `src/game/weapons/` — отдельные правила трёх видов оружия.
 - `src/game/buffs/buffs.ts` — временные усиления и магнит.
 - `src/game/buffs/runBonuses.ts` — бонусы за повышение уровня в забеге.
-- `src/game/hitEffects.ts` — искры, кольца и всплывающие числа урона.
+- `src/game/hitEffects.ts` — искры и кольца при попаданиях, подсказки о потере здоровья игрока и срабатывании щита.
 - `src/game/input/touchControls.ts` — сенсорный джойстик и кнопка паузы.
 - `public/images/` — изображения игры.
 - `ARCHITECTURE.md` — схема текущих связей и владельцев состояния.

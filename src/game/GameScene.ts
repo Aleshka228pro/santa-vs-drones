@@ -589,7 +589,7 @@ export class GameScene extends Phaser.Scene {
       drone.view.destroy();
       this.drones.splice(i, 1);
       const blocked = this.buffs.absorbHit(this.survivedMs);
-      this.hitEffects.show(this.player.x, this.player.y, blocked ? 'shield' : 'hurt', this.stats.hitDamage);
+      this.hitEffects.showPlayerHit(this.player.x, this.player.y, blocked ? 'shield' : 'hurt', this.stats.hitDamage);
       if (!blocked) {
         this.damageTaken += Math.min(this.health, this.stats.hitDamage);
         this.health = Math.max(0, this.health - this.stats.hitDamage);
@@ -607,7 +607,7 @@ export class GameScene extends Phaser.Scene {
     const { x, y } = drone.view;
     const damage = baseDamage * this.stats.damage;
     this.damageDealt[weapon] += Math.min(drone.health, damage);
-    this.hitEffects.show(x, y, weapon, damage);
+    this.hitEffects.show(x, y, weapon);
     if (!damageDrone(drone, damage)) return false;
     drone.view.destroy();
     this.drones.splice(index, 1);
