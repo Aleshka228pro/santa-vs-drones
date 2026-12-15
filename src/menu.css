@@ -65,18 +65,12 @@
 .counter svg { color: #ffcd49; width: 23px; }
 #lobby #help { width: 45px; font-size: 23px; }
 .coin {
-  display: inline-grid;
-  place-items: center;
+  display: inline-block;
   flex: none;
   width: 1.22em;
   aspect-ratio: 1;
-  border-radius: 50%;
-  background: #ffbf20;
-  border: 2px solid #ffeb83;
-  color: #fff6a0;
-  box-shadow: inset 0 2px #e79209, 0 2px #b15c12;
+  background: url('/images/coins.png') right center / 300% 100% no-repeat;
 }
-.coin::after { content: "★"; font: bold .8em/1 Arial; text-shadow: 0 1px #d77909; }
 #home {
   --art: min(1vw, 1.48vh, 13px);
   margin: auto;

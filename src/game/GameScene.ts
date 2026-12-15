@@ -33,7 +33,13 @@ const SANTA_SPRITE_WIDTH = 96;
 const SANTA_SPRITE_HEIGHT = 96;
 const REWARD_COINS = 20;
 const SKY_TILE_SIZE = 600;
-type Coin = { view: Phaser.GameObjects.Arc; xpReward: number; radius: number };
+// Кадры coins.png слева направо — медь, серебро, золото.
+const COIN_STYLES = [
+  { minXp: 10, frame: 2, radius: 15 },
+  { minXp: 3, frame: 1, radius: 12 },
+  { minXp: 1, frame: 0, radius: 9 },
+];
+type Coin = { view: Phaser.GameObjects.Image; xpReward: number; radius: number };
 type WeaponId = 'gift' | 'snowflake' | 'bomb';
 type Choice = WeaponId | BonusId;
 const CHOICE_LIMIT = 3;
@@ -148,6 +154,7 @@ export class GameScene extends Phaser.Scene {
     this.load.image('drone-heavy', './images/drone-heavy.png');
     this.load.image('snowflake', './images/snowflake.png');
     this.load.image('bomb', './images/bomb.png');
+    this.load.spritesheet('coins', './images/coins.png', { frameWidth: 64, frameHeight: 64 });
     preloadGifts(this);
     Buffs.preload(this);
   }
@@ -617,11 +624,10 @@ export class GameScene extends Phaser.Scene {
   };
 
   private dropCoin(x: number, y: number, xpReward: number): void {
-    const radius = xpReward >= 10 ? 15 : xpReward >= 3 ? 12 : 9;
-    const color = xpReward >= 10 ? 0x7acff0 : xpReward >= 3 ? 0xffa94f : 0xffcf52;
-    const stroke = xpReward >= 10 ? 0xc7efff : xpReward >= 3 ? 0xffd69a : 0xffedac;
-    const view = this.add.circle(x, Phaser.Math.Clamp(y, radius, WORLD_HEIGHT - radius), radius, color);
-    view.setStrokeStyle(2, stroke);
+    const { frame, radius } = COIN_STYLES.find(style => xpReward >= style.minXp) ?? COIN_STYLES[2];
+    const size = 2 * (radius + 1);
+    const view = this.add.image(x, Phaser.Math.Clamp(y, radius, WORLD_HEIGHT - radius), 'coins', frame)
+      .setDisplaySize(size, size);
     this.coins.push({ view, xpReward, radius });
   }
 
