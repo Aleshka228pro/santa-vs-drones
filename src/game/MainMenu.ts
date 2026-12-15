@@ -7,6 +7,8 @@ const icons: Record<Upgrade, string> = {
   armor: 'M12 1L2 5v6q0 7 10 12 10-5 10-12V5Zm0 4 6 2v4q0 4-6 8Z',
   speed: 'M1 4h22l-5 5H6Zm4 7h12l-4 4H8Zm4 6h4l-2 4Z',
   health: 'M12 22 3 13C-4 5 6-2 12 5c6-7 16 0 9 8Z',
+  pickup: 'M2 3h6v10a4 4 0 0 0 8 0V3h6v10a10 10 0 0 1-20 0ZM3 7v2h4V7Zm14 0v2h4V7Z',
+  regen: 'M9 2h6v7h7v6h-7v7H9v-7H2V9h7Z',
 };
 
 function get(id: string): HTMLElement {
@@ -74,7 +76,7 @@ export class MainMenu {
       const max = level === limit;
       const price = this.progress.price(id);
       if (!max) minimum = Math.min(minimum, price);
-      const change = id === 'armor' ? `−${step} к урону от дрона` : `+${step}${unit} за уровень`;
+      const change = id === 'armor' ? `−${step} к урону от дрона` : `+${step.toLocaleString('ru-RU')}${unit} за уровень`;
       const row = document.createElement('div');
       row.className = 'offer ' + id;
       row.innerHTML = `

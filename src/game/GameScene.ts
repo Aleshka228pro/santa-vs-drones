@@ -90,6 +90,9 @@ export class GameScene extends Phaser.Scene {
   private score = 0;
   private bestScore = 0;
   private totalCoins = 0;
+  private damageDealt: Record<WeaponId, number> = { gift: 0, snowflake: 0, bomb: 0 };
+  private damageTaken = 0;
+  private regenMs = 0;
   private level = 1;
   private xp = 0;
   private survivedMs = 0;
@@ -123,6 +126,9 @@ export class GameScene extends Phaser.Scene {
     this.score = 0;
     this.bestScore = Math.max(this.bestScore, this.readBestScore());
     this.totalCoins = 0;
+    this.damageDealt = { gift: 0, snowflake: 0, bomb: 0 };
+    this.damageTaken = 0;
+    this.regenMs = 0;
     this.level = 1;
     this.xp = 0;
     this.survivedMs = 0;
@@ -192,6 +198,7 @@ export class GameScene extends Phaser.Scene {
     if (this.upgradeOpen) return;
     const step = Math.min(delta, 50);
     this.survivedMs += step;
+    this.regenerate(step);
     this.hitEffects.advance(step);
     this.refreshHud();
     this.movePlayer(step / 1000);
@@ -386,7 +393,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private showMenu(title: string, description: string, buttonLabel: string, action: () => void,
-    extraButtons: Array<{ label: string; action: () => void }> = []): void {
+    extraButtons: Array<{ label: string; action: () => void }> = []): HTMLElement {
     const panel = this.createPanel(title, description);
     const button = document.createElement('button');
     button.type = 'button';
@@ -401,6 +408,7 @@ export class GameScene extends Phaser.Scene {
       anotherButton.addEventListener('click', extraButton.action);
       panel.append(anotherButton);
     }
+    return panel;
   }
 
   private removeOverlay(): void {
@@ -486,6 +494,19 @@ export class GameScene extends Phaser.Scene {
     this.player.y = Phaser.Math.Clamp(this.player.y, 40, WORLD_HEIGHT - 30);
   }
 
+  private regenerate(step: number): void {
+    if (!this.stats.regen || this.health >= this.stats.maxHealth) {
+      this.regenMs = 0;
+      return;
+    }
+    this.regenMs += step;
+    if (this.regenMs >= 1000) {
+      this.regenMs -= 1000;
+      const restored = Math.round((this.health + this.stats.regen) * 10) / 10;
+      this.health = Math.min(this.stats.maxHealth, restored);
+    }
+  }
+
   private checkPlayerHits(): void {
     if (this.survivedMs - this.lastHitAt < HIT_COOLDOWN_MS) return;
     for (let i = this.drones.length - 1; i >= 0; i--) {
@@ -496,6 +517,7 @@ export class GameScene extends Phaser.Scene {
       const blocked = this.buffs.absorbHit(this.survivedMs);
       this.hitEffects.show(this.player.x, this.player.y, blocked ? 'shield' : 'hurt', this.stats.hitDamage);
       if (!blocked) {
+        this.damageTaken += Math.min(this.health, this.stats.hitDamage);
         this.health = Math.max(0, this.health - this.stats.hitDamage);
         this.healthBar.animate([{ filter: 'brightness(2)' }, { filter: 'none' }], 300);
       }
@@ -510,6 +532,7 @@ export class GameScene extends Phaser.Scene {
     const drone = this.drones[index];
     const { x, y } = drone.view;
     const damage = baseDamage * this.stats.damage;
+    this.damageDealt[weapon] += Math.min(drone.health, damage);
     this.hitEffects.show(x, y, weapon, damage);
     if (!damageDrone(drone, damage)) return false;
     drone.view.destroy();
@@ -531,7 +554,8 @@ export class GameScene extends Phaser.Scene {
   private collectCoins(): void {
     for (let i = this.coins.length - 1; i >= 0; i--) {
       const coin = this.coins[i];
-      if (Phaser.Math.Distance.Between(this.player.x, this.player.y, coin.view.x, coin.view.y) > PLAYER_RADIUS + coin.radius + 3) continue;
+      const pickupRadius = (PLAYER_RADIUS + coin.radius + 3) * this.stats.pickup;
+      if (Phaser.Math.Distance.Between(this.player.x, this.player.y, coin.view.x, coin.view.y) > pickupRadius) continue;
       coin.view.destroy();
       this.coins.splice(i, 1);
       this.gainExperience(coin.xpReward);
@@ -677,13 +701,37 @@ export class GameScene extends Phaser.Scene {
       }
       this.refreshHud();
     }
-    this.showMenu(
+    const panel = this.showMenu(
       'Полёт закончен',
-      `Очки: ${points}  •  Рекорд: ${this.bestScore}  •  Сбито: ${this.score}  •  Время: ${this.formatTime(seconds)}\n` +
-      `Монеты за забег: +${this.totalCoins}  •  Баланс: ${this.progress.coins}`,
+      `Время ${this.formatTime(seconds)}   •   Сбито ${this.score}   •   Рекорд ${this.bestScore}`,
       'Играть снова',
       () => this.scene.restart({ autoStart: true }),
       [{ label: 'В главное меню', action: () => this.scene.restart({ autoStart: false }) }],
     );
+    panel.classList.add('result-panel');
+    const results = document.createElement('div');
+    results.className = 'run-results';
+    const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+    const weapons = Object.keys(this.damageDealt) as WeaponId[];
+    const total = weapons.reduce((sum, id) => sum + this.damageDealt[id], 0);
+    results.innerHTML = `
+      <div class="run-totals">
+        <div>Очки<strong>${number.format(points)}</strong></div>
+        <div>Получено урона<strong>${number.format(this.damageTaken)}</strong></div>
+        <div>Монеты<strong>+${number.format(this.totalCoins)}</strong></div>
+      </div>
+      <h3>Урон оружия <span>${number.format(total)}</span></h3>
+      ${weapons.map(id => {
+        const damage = this.damageDealt[id];
+        const share = total ? damage / total * 100 : 0;
+        return `<div class="weapon-result ${id}">
+          <img alt="" src="./images/${weaponIcons[id].image}">
+          <span>${weaponIcons[id].name}</span>
+          <strong>${number.format(damage)}</strong>
+          <div class="damage-track"><div style="width: ${share}%"></div></div>
+        </div>`;
+      }).join('')}
+      <div class="run-wallet"><i class="coin"></i> Баланс <strong>${number.format(this.progress.coins)}</strong></div>`;
+    panel.insertBefore(results, panel.querySelector('button'));
   }
 }

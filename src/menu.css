@@ -196,6 +196,17 @@
 .offer.armor svg { color: #78ddff; }
 .offer.speed svg { color: #5ff0ba; rotate: -90deg; }
 .offer.health svg { color: #ff516d; }
+.offer.pickup svg { color: #d7a5ff; }
+.offer.regen svg { color: #73f5ab; }
+#workshop { margin-block: auto; }
+#lobby:has(#workshop:not([hidden])) { gap: 14px; }
+@media (max-height: 920px) {
+  #workshop { padding-block: 14px; }
+  #workshop p { margin-block: 8px; }
+  #offers { gap: 5px; }
+  #offers .offer { padding-block: 6px; }
+  #offers button { height: 42px; }
+}
 .offer small { display: block; color: #bee1ff; margin-top: 4px; }
 .ranks { text-align: center; font-size: 14px; }
 .ranks div { display: flex; gap: 3px; margin-top: 6px; }

@@ -5,18 +5,22 @@ const STORAGE_KEY = 'santa-vs-drones-progress-v1';
 const DRONE_DAMAGE = 10;
 
 export const UPGRADES = {
-  damage: { name: 'Урон', step: 7, limit: 4, price: 150, unit: '%' },
-  fireRate: { name: 'Скорострельность', step: 5, limit: 3, price: 150, unit: '%' },
-  armor: { name: 'Броня', step: 1, limit: 2, price: 400, unit: '' },
-  speed: { name: 'Скорость полёта', step: 7, limit: 3, price: 150, unit: '%' },
-  health: { name: 'Здоровье', step: 10, limit: 5, price: 150, unit: '' },
+  damage: { name: 'Урон', step: 7, limit: 4, price: 300, unit: '%' },
+  fireRate: { name: 'Скорострельность', step: 5, limit: 3, price: 300, unit: '%' },
+  armor: { name: 'Броня', step: 1, limit: 2, price: 1000, unit: '' },
+  speed: { name: 'Скорость полёта', step: 7, limit: 3, price: 300, unit: '%' },
+  health: { name: 'Здоровье', step: 10, limit: 5, price: 300, unit: '' },
+  pickup: { name: 'Радиус сбора монет', step: 25, limit: 2, price: 500, unit: '%' },
+  regen: { name: 'Регенерация', step: 0.1, limit: 5, price: 150, unit: ' ОЗ/с' },
 };
 export type Upgrade = keyof typeof UPGRADES;
 export const upgradeIds = Object.keys(UPGRADES) as Upgrade[];
 
 export class Progress {
   coins = 0;
-  readonly levels: Record<Upgrade, number> = { damage: 0, fireRate: 0, armor: 0, speed: 0, health: 0 };
+  readonly levels: Record<Upgrade, number> = {
+    damage: 0, fireRate: 0, armor: 0, speed: 0, health: 0, pickup: 0, regen: 0,
+  };
   sessionOnly = false;
 
   constructor() {
@@ -75,6 +79,8 @@ export class Progress {
       damage: 1 + bonus('damage') / 100,
       fireRate: 1 + bonus('fireRate') / 100,
       speed: GAME_BALANCE.playerSpeed * (1 + bonus('speed') / 100),
+      pickup: 1 + bonus('pickup') / 100,
+      regen: bonus('regen'),
     };
   }
 }

@@ -211,6 +211,59 @@ canvas { display: block; touch-action: none; }
 .menu-panel button + button { display: block; margin: 10px auto 0; }
 .menu-panel button.secondary { background: #23486a; color: white; }
 
+.game-overlay:has(.result-panel) { position: fixed; }
+.menu-panel.result-panel {
+  background: #0c2244;
+  border: 2px solid #78ade8;
+  border-radius: 20px;
+  padding: clamp(12px, 3vw, 26px);
+  font-variant-numeric: tabular-nums;
+}
+.result-panel h2 { margin: 0 0 4px; font-size: clamp(24px, 4vw, 32px); }
+.result-panel p { margin-bottom: 15px; color: #b7d5f8; font-size: 14px; }
+.run-totals {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr 1fr;
+  padding: 14px 0;
+  background: #173a64;
+  border-radius: 12px;
+  font-size: 13px;
+  color: #c9e2ff;
+}
+.run-totals div + div { border-left: 1px solid #41668d; }
+.run-totals strong { display: block; font-size: 22px; color: #fff; margin-top: 5px; }
+.run-totals div:nth-child(2) strong { color: #ff939c; }
+.run-totals div:last-child strong { color: #ffda73; }
+.run-results h3 {
+  display: flex;
+  justify-content: space-between;
+  margin: 19px 0 10px;
+  font-size: 17px;
+}
+.weapon-result {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  gap: 5px 10px;
+  align-items: center;
+  margin: 10px 0;
+  text-align: left;
+  font-size: 15px;
+}
+.weapon-result img { width: 40px; height: 40px; grid-row: span 2; }
+.damage-track { grid-column: span 2; border-radius: 4px; overflow: hidden; background: #264975; }
+.damage-track div { height: 7px; background: #ffd25c; }
+.snowflake .damage-track div { background: #77edff; }
+.bomb .damage-track div { background: #ff9945; }
+.run-wallet { display: flex; justify-content: center; align-items: center; gap: 7px; margin: 18px 0; color: #ffda73; }
+.menu-panel.result-panel button { font-size: 16px; padding: 13px 15px; }
+.result-panel button + button { display: inline-block; margin: 0 0 0 10px; }
+@media (max-width: 420px) {
+  .run-totals, .menu-panel.result-panel p { font-size: 11px; }
+  .run-totals strong { font-size: 17px; }
+  .menu-panel.result-panel button { font-size: 14px; padding-inline: 8px; }
+  .result-panel button + button { margin-left: 6px; }
+}
+
 .menu-panel.level-panel {
   width: min(100%, 790px);
   border-color: #78ade8;

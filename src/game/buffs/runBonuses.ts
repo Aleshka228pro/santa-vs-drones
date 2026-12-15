@@ -26,6 +26,7 @@ export class RunBonuses {
   apply(base: ReturnType<Progress['stats']>) {
     const value = (id: BonusId) => (this.levels.get(id) ?? 0) * bonuses[id].step;
     return {
+      ...base,
       maxHealth: base.maxHealth + value('health'),
       hitDamage: base.hitDamage - value('armor'),
       speed: base.speed * (1 + value('speed') / 100),
