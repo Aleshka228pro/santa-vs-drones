@@ -5,15 +5,22 @@ flowchart LR
     Browser[Браузер] --> Entry[main.ts]
     Entry --> Setup[config.ts: создание Phaser]
     Setup --> Scene[GameScene: игровой цикл и состояние забега]
+    Scene -->|открывает| Menu[MainMenu.ts: главное меню и магазин]
+    Menu -->|покупка| Progress[progress.ts: монеты и уровни улучшений]
+    Scene -->|начисление монет| Progress
+    Progress -->|характеристики на старте| Scene
+    Progress <-->|сохранение и загрузка| Storage[localStorage]
     Input[touchControls.ts: касания и кнопка паузы] --> Scene
     Balance[balance.ts: три настройки сложности] --> Scene
+    Balance --> Progress
     Balance --> Drones[drones.ts: виды, здоровье и движение]
     Scene --> Drones
     Scene --> Weapons[weapons/: подаркомёт, снежинка, бомба]
     Weapons -->|урон| Drones
     Scene --> Buffs[buffs.ts: усиления]
     Scene --> HUD[index.html: меню и верхняя панель]
-    World[world.ts: размеры мира и здоровье игрока] --> Scene
+    World[world.ts: размеры мира и базовое здоровье] --> Scene
+    World --> Progress
     World --> Drones
 ```
 

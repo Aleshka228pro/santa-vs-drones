@@ -23,6 +23,8 @@ type SnowflakeShot = {
 };
 
 export class Snowflake {
+  constructor(private readonly damageMultiplier = 1) {}
+
   level = 0;
   private fireTimer = 0;
   private shots: SnowflakeShot[] = [];
@@ -80,7 +82,7 @@ export class Snowflake {
   }
 
   checkHits(drones: Drone[], onKill: (x: number, y: number, xpReward: number) => void): void {
-    const damage = SNOWFLAKE_DAMAGE * (this.level >= 7 ? SNOWFLAKE_DAMAGE_BONUS : 1);
+    const damage = SNOWFLAKE_DAMAGE * this.damageMultiplier * (this.level >= 7 ? SNOWFLAKE_DAMAGE_BONUS : 1);
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const shot = this.shots[i];
       for (let j = drones.length - 1; j >= 0; j--) {

@@ -6,7 +6,9 @@ import { TouchControls } from './input/touchControls';
 import { Bomb, BOMB_MAX_LEVEL } from './weapons/bomb';
 import { GiftLauncher, GIFT_LAUNCHER_MAX_LEVEL, GIFT_LAUNCHER_RICOCHET_LEVEL, preloadGifts } from './weapons/giftLauncher';
 import { Snowflake, SNOWFLAKE_MAX_LEVEL } from './weapons/snowflake';
-import { MAX_HEALTH, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from './world';
+import { MainMenu } from './MainMenu';
+import { Progress } from './progress';
+import { PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from './world';
 
 const HIT_COOLDOWN_MS = 1000;
 const FIRST_LEVEL_XP = 5;
@@ -43,7 +45,11 @@ export class GameScene extends Phaser.Scene {
   private pauseKey?: Phaser.Input.Keyboard.Key;
   private touchControls!: TouchControls;
   private shieldBubble!: Phaser.GameObjects.Arc;
-  private heartsDisplay!: HTMLElement;
+  private readonly progress = new Progress();
+  private stats = this.progress.stats();
+  private mainMenu?: MainMenu;
+  private healthDisplay!: HTMLElement;
+  private healthBar!: HTMLProgressElement;
   private scoreDisplay!: HTMLElement;
   private bestScoreDisplay!: HTMLElement;
   private timerDisplay!: HTMLElement;
@@ -66,7 +72,7 @@ export class GameScene extends Phaser.Scene {
   private movementDirection = { x: 1, y: 0 };
   private buffs = new Buffs();
   private coins: Coin[] = [];
-  private health = MAX_HEALTH;
+  private health = this.stats.maxHealth;
   private score = 0;
   private bestScore = 0;
   private totalCoins = 0;
@@ -99,7 +105,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(data?: { autoStart?: boolean }): void {
-    this.health = MAX_HEALTH;
+    this.stats = this.progress.stats();
+    this.health = this.stats.maxHealth;
     this.score = 0;
     this.bestScore = Math.max(this.bestScore, this.readBestScore());
     this.totalCoins = 0;
@@ -114,14 +121,11 @@ export class GameScene extends Phaser.Scene {
     this.upgradeOpen = false;
     this.paused = false;
     this.time.paused = false;
-    this.started = data?.autoStart ?? false;
+    this.started = false;
     this.initialWavePending = true;
     this.upgradeChoices = [];
     this.equippedWeapons = ['gift'];
     this.drones = [];
-    this.giftLauncher = new GiftLauncher();
-    this.snowflake = new Snowflake();
-    this.bomb = new Bomb();
     this.movementDirection = { x: 1, y: 0 };
     this.buffs = new Buffs();
     this.coins = [];
@@ -155,11 +159,10 @@ export class GameScene extends Phaser.Scene {
       this.input.keyboard.on('keydown-R', () => {
         if (this.gameOver) this.scene.restart({ autoStart: true });
       });
-      this.input.keyboard.on('keydown-ENTER', () => {
-        if (!this.started && !this.gameOver) this.startGame();
-      });
     }
-    if (!this.started) this.showStartMenu();
+    this.mainMenu ??= new MainMenu(this.progress, () => this.startGame());
+    if (data?.autoStart) this.startGame();
+    else this.mainMenu.open(this.bestScore);
   }
 
   update(_time: number, delta: number): void {
@@ -180,7 +183,7 @@ export class GameScene extends Phaser.Scene {
     this.survivedMs += step;
     this.refreshHud();
     this.movePlayer(step / 1000);
-    this.buffs.advance(this, this.survivedMs, step, this.player, this.health, MAX_HEALTH);
+    this.buffs.advance(this, this.survivedMs, step, this.player, this.health, this.stats.maxHealth);
     if (this.initialWavePending) {
       for (let side = 0; side < INITIAL_DRONES; side++) spawnDrone(this, this.drones, this.survivedMs, side);
       this.initialWavePending = false;
@@ -202,9 +205,10 @@ export class GameScene extends Phaser.Scene {
       spawnDrone(this, this.drones, this.survivedMs, Phaser.Math.Between(0, 3), 'heavy');
       this.heavyDroneSpawnTimer = Phaser.Math.Between(HEAVY_DRONE_MIN_INTERVAL_MS, HEAVY_DRONE_MAX_INTERVAL_MS);
     }
-    this.giftLauncher.tryFire(this, step, this.player, this.drones, this.buffs.fireRateMultiplier(this.survivedMs));
-    this.snowflake.tryFire(this, step, this.player, this.movementDirection, this.buffs.fireRateMultiplier(this.survivedMs));
-    this.bomb.tryFire(this, step, this.player, this.drones, this.buffs.fireRateMultiplier(this.survivedMs));
+    const rate = this.fireRate();
+    this.giftLauncher.tryFire(this, step, this.player, this.drones, rate);
+    this.snowflake.tryFire(this, step, this.player, this.movementDirection, rate);
+    this.bomb.tryFire(this, step, this.player, this.drones, rate);
     moveDrones(this.drones, this.player, step / 1000);
     this.giftLauncher.move(step, this.drones);
     this.snowflake.move(step);
@@ -216,10 +220,10 @@ export class GameScene extends Phaser.Scene {
     this.giftLauncher.checkHits(this.drones, onKill);
     this.snowflake.checkHits(this.drones, onKill);
     this.bomb.update(this, step, this.drones, onKill);
-    const collected = this.buffs.collect(this.survivedMs, this.player, this.health, MAX_HEALTH);
+    const collected = this.buffs.collect(this.survivedMs, this.player, this.health, this.stats.maxHealth);
     this.health = collected.health;
     if (collected.rapidStarted) {
-      const fireRateMultiplier = this.buffs.fireRateMultiplier(this.survivedMs);
+      const fireRateMultiplier = this.fireRate();
       this.giftLauncher.shortenFireTimer(fireRateMultiplier);
       this.snowflake.shortenFireTimer(fireRateMultiplier);
       this.bomb.shortenFireTimer(fireRateMultiplier);
@@ -262,7 +266,8 @@ export class GameScene extends Phaser.Scene {
       if (!element) throw new Error(`HUD element #${id} is unavailable.`);
       return element;
     };
-    this.heartsDisplay = get('hearts');
+    this.healthDisplay = get('health-text');
+    this.healthBar = get('health-bar') as HTMLProgressElement;
     this.scoreDisplay = get('score');
     this.bestScoreDisplay = get('best-score');
     this.timerDisplay = get('timer');
@@ -328,9 +333,11 @@ export class GameScene extends Phaser.Scene {
     const points = this.currentPoints();
     const needed = this.xpNeeded();
     const visibleXp = Math.min(this.xp, needed);
-    setHudText(this.heartsDisplay, '♥'.repeat(this.health) + '♡'.repeat(MAX_HEALTH - this.health));
-    const healthLabel = `Здоровье: ${this.health} из ${MAX_HEALTH}`;
-    if (this.heartsDisplay.getAttribute('aria-label') !== healthLabel) this.heartsDisplay.setAttribute('aria-label', healthLabel);
+    if (this.healthBar.value !== this.health || this.healthBar.max !== this.stats.maxHealth) {
+      this.healthBar.max = this.stats.maxHealth;
+      this.healthBar.value = this.health;
+      setHudText(this.healthDisplay, `${this.health.toLocaleString('ru-RU')} / ${this.stats.maxHealth}`);
+    }
     setHudText(this.scoreDisplay, `Очки: ${points}`);
     setHudText(this.bestScoreDisplay, `Рекорд: ${Math.max(this.bestScore, points)}`);
     setHudText(this.timerDisplay, `Время: ${this.formatTime(seconds)}`);
@@ -370,6 +377,7 @@ export class GameScene extends Phaser.Scene {
     for (const extraButton of extraButtons) {
       const anotherButton = document.createElement('button');
       anotherButton.type = 'button';
+      if (!this.upgradeOpen) anotherButton.className = 'secondary';
       anotherButton.textContent = extraButton.label;
       anotherButton.addEventListener('click', extraButton.action);
       panel.append(anotherButton);
@@ -384,27 +392,28 @@ export class GameScene extends Phaser.Scene {
     this.overlay = undefined;
   }
 
-  private showStartMenu(): void {
-    this.showMenu(
-      'Дед Мороз против дронов',
-      'WASD — летать. На телефоне коснись игрового поля в любом месте и веди палец. P или кнопка — пауза. Подаркомёт сам стреляет в ближайшего дрона.\n' +
-      'Уклоняйся, собирай монеты для опыта и усиления: + лечит, ◆ даёт щит, ⚡ ускоряет стрельбу, 🧲 собирает все монеты. При повышении уровня можно открыть снежинку и бомбу.',
-      'Начать игру',
-      () => this.startGame(),
-    );
+  private fireRate(): number {
+    return this.stats.fireRate * this.buffs.fireRateMultiplier(this.survivedMs);
   }
 
   private startGame(): void {
     if (this.started) return;
+    this.stats = this.progress.stats();
+    this.health = this.stats.maxHealth;
+    this.giftLauncher = new GiftLauncher(this.stats.damage);
+    this.snowflake = new Snowflake(this.stats.damage);
+    this.bomb = new Bomb(this.stats.damage);
+    this.renderWeaponSlots();
+    this.refreshHud();
     this.started = true;
-    this.removeOverlay();
   }
 
   private togglePause(): void {
     this.paused = !this.paused;
     this.time.paused = this.paused;
     if (this.paused) {
-      this.showMenu('Пауза', 'Нажми P или «Продолжить», чтобы вернуться в игру.', 'Продолжить', () => this.togglePause());
+      this.showMenu('Пауза', 'Нажми P, чтобы продолжить. Если завершишь забег, монеты сохранятся.', 'Продолжить', () => this.togglePause(),
+        [{ label: 'Завершить забег', action: () => this.endGame() }]);
     } else {
       this.removeOverlay();
     }
@@ -446,8 +455,8 @@ export class GameScene extends Phaser.Scene {
       const movementLength = Math.hypot(dx, dy);
       this.movementDirection.x = dx / movementLength;
       this.movementDirection.y = dy / movementLength;
-      this.player.x += dx * GAME_BALANCE.playerSpeed * seconds;
-      this.player.y += dy * GAME_BALANCE.playerSpeed * seconds;
+      this.player.x += dx * this.stats.speed * seconds;
+      this.player.y += dy * this.stats.speed * seconds;
     }
     this.player.x = Phaser.Math.Clamp(this.player.x, 30, WORLD_WIDTH - 30);
     this.player.y = Phaser.Math.Clamp(this.player.y, 40, WORLD_HEIGHT - 30);
@@ -461,7 +470,7 @@ export class GameScene extends Phaser.Scene {
       drone.view.destroy();
       this.drones.splice(i, 1);
       if (!this.buffs.absorbHit(this.survivedMs)) {
-        this.health--;
+        this.health = Math.max(0, this.health - this.stats.hitDamage);
       }
       this.lastHitAt = this.survivedMs;
       this.refreshHud();
@@ -485,9 +494,7 @@ export class GameScene extends Phaser.Scene {
       if (Phaser.Math.Distance.Between(this.player.x, this.player.y, coin.view.x, coin.view.y) > PLAYER_RADIUS + coin.radius + 3) continue;
       coin.view.destroy();
       this.coins.splice(i, 1);
-      this.totalCoins++;
-      this.xp += coin.xpReward;
-      this.processLevelUps();
+      this.gainExperience(coin.xpReward);
       if (this.upgradeOpen) break;
     }
   }
@@ -498,7 +505,12 @@ export class GameScene extends Phaser.Scene {
     const xpReward = this.coins.reduce((total, coin) => total + coin.xpReward, 0);
     for (const coin of this.coins) coin.view.destroy();
     this.coins = [];
-    this.totalCoins += count;
+    this.gainExperience(xpReward);
+  }
+
+  private gainExperience(xpReward: number): void {
+    this.progress.earn(xpReward);
+    this.totalCoins += xpReward;
     this.xp += xpReward;
     this.processLevelUps();
   }
@@ -539,7 +551,7 @@ export class GameScene extends Phaser.Scene {
   private snowflakeUpgradeLabel(): string {
     const nextLevel = this.snowflake.level + 1;
     const bonuses: Record<number, string> = {
-      1: 'открыть оружие (урон 5)',
+      1: 'открыть оружие (базовый урон 5)',
       2: '+1 снаряд',
       3: 'скорострельность +7%',
       4: 'скорострельность +7%',
@@ -556,7 +568,7 @@ export class GameScene extends Phaser.Scene {
   private bombUpgradeLabel(): string {
     const nextLevel = this.bomb.level + 1;
     const bonuses: Record<number, string> = {
-      1: 'открыть оружие (урон по области 6)',
+      1: 'открыть оружие (базовый урон по области 6)',
       2: 'область взрыва +20%',
       3: 'область взрыва +20%',
       4: 'скорострельность +10%',
@@ -574,9 +586,9 @@ export class GameScene extends Phaser.Scene {
     if (!this.upgradeOpen) return;
     const choice = this.upgradeChoices[index];
     if (!choice) return;
-    if (choice === 'gift') this.giftLauncher.upgrade(this.buffs.fireRateMultiplier(this.survivedMs));
-    else if (choice === 'snowflake') this.snowflake.upgrade(this.buffs.fireRateMultiplier(this.survivedMs));
-    else this.bomb.upgrade(this.buffs.fireRateMultiplier(this.survivedMs));
+    if (choice === 'gift') this.giftLauncher.upgrade(this.fireRate());
+    else if (choice === 'snowflake') this.snowflake.upgrade(this.fireRate());
+    else this.bomb.upgrade(this.fireRate());
     if (!this.equippedWeapons.includes(choice)) this.equippedWeapons.push(choice);
     this.renderWeaponSlots();
     this.upgradeOpen = false;
@@ -601,9 +613,10 @@ export class GameScene extends Phaser.Scene {
     this.showMenu(
       'Полёт закончен',
       `Очки: ${points}  •  Рекорд: ${this.bestScore}  •  Сбито: ${this.score}  •  Время: ${this.formatTime(seconds)}\n` +
-      'WASD или джойстик — летать. P или кнопка — пауза. Подаркомёт и бомба выбирают цель сами, снежинка стреляет в сторону движения. Собирай монеты для опыта.',
+      `Монеты за забег: +${this.totalCoins}  •  Баланс: ${this.progress.coins}`,
       'Играть снова',
       () => this.scene.restart({ autoStart: true }),
+      [{ label: 'В главное меню', action: () => this.scene.restart({ autoStart: false }) }],
     );
   }
 }

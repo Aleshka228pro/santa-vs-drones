@@ -26,6 +26,8 @@ export function preloadGifts(scene: Phaser.Scene): void {
 }
 
 export class GiftLauncher {
+  constructor(private readonly damageMultiplier = 1) {}
+
   level = 1;
   private fireTimer = 400;
   private gifts: Gift[] = [];
@@ -101,7 +103,7 @@ export class GiftLauncher {
         const drone = drones[j];
         if (Phaser.Math.Distance.Between(gift.view.x, gift.view.y, drone.view.x, drone.view.y) > drone.radius + 8) continue;
         let ricocheted = false;
-        if (damageDrone(drone, GIFT_DAMAGE)) {
+        if (damageDrone(drone, GIFT_DAMAGE * this.damageMultiplier)) {
           const x = drone.view.x;
           const y = drone.view.y;
           drone.view.destroy();

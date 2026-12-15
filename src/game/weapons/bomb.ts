@@ -24,6 +24,8 @@ type BombShot = {
 type Explosion = { view: Phaser.GameObjects.Arc; remainingMs: number };
 
 export class Bomb {
+  constructor(private readonly damageMultiplier = 1) {}
+
   level = 0;
   private fireTimer = 0;
   private shots: BombShot[] = [];
@@ -101,7 +103,7 @@ export class Bomb {
     const view = scene.add.circle(x, y, radius, 0xff8a30, 0.28)
       .setStrokeStyle(3, 0xffad52, 0.7).setDepth(2);
     this.explosions.push({ view, remainingMs: EXPLOSION_DISPLAY_MS });
-    const damage = BOMB_BASE_DAMAGE * (this.level >= 10 ? 2 : 1);
+    const damage = BOMB_BASE_DAMAGE * this.damageMultiplier * (this.level >= 10 ? 2 : 1);
     for (let i = drones.length - 1; i >= 0; i--) {
       const drone = drones[i];
       if (Phaser.Math.Distance.Between(x, y, drone.view.x, drone.view.y) > radius + drone.radius) continue;

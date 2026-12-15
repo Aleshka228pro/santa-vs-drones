@@ -4,15 +4,56 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#111827" />
+    <link rel="icon" href="./images/gift-red.png" />
     <title>Дед Мороз против дронов</title>
   </head>
   <body>
-    <main id="app">
+    <div id="lobby">
+      <div class="lobby-top">
+        <span class="counter"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 2H18V8C18 18 6 18 6 8Z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M7 5H2Q2 12 9 12M17 5H22Q22 12 15 12M12 14V20M6 21H18"/></svg><span>Рекорд</span> <b id="record">0</b></span>
+        <span class="counter" aria-label="Монеты"><i class="coin"></i><b id="wallet">0</b></span>
+        <button id="help" aria-label="Как играть">?</button>
+      </div>
+      <section id="home">
+        <div class="cast" aria-hidden="true">
+          <div class="moon"></div>
+          <img class="pilot" src="./images/santa.png" alt="">
+          <img class="left-drone" src="./images/drone.png" alt="">
+          <img class="right-drone" src="./images/drone-fast.png" alt="">
+        </div>
+        <h1>Дед Мороз <span>против дронов</span></h1>
+        <button id="play" class="main-action" disabled><i></i>Начать игру</button>
+        <button id="shop" class="main-action">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4 21 11M3 19 12 12 21 19" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="4"/></svg>Улучшения
+        </button>
+      </section>
+      <section id="workshop" class="sheet" hidden>
+        <h2>Улучшения</h2>
+        <p>Каждая единица опыта даёт монету. Покупки действуют во всех забегах.</p>
+        <div id="offers"></div>
+        <p id="shop-status" role="status"></p>
+        <button class="back">Назад</button>
+      </section>
+      <section id="rules" class="sheet" hidden>
+        <h2>Как играть</h2>
+        <p><b>Продержись как можно дольше.</b> Облетай дронов. За каждую секунду получаешь 1 очко, за сбитого дрона — 10.</p>
+        <p><b>Движение</b> — WASD или веди пальцем по полю. Для паузы нажми P или кнопку на экране.</p>
+        <p><b>Стрельба автоматическая.</b> Подаркомёт и Бомба выбирают ближайшую цель. Снежинка летит в сторону движения.</p>
+        <p><b>Собирай монеты.</b> Они дают опыт для выбора оружия в забеге и остаются в кошельке для постоянных улучшений.</p>
+        <p><b>Усиления.</b> Крест лечит на 25%, щит блокирует один удар, молния ускоряет стрельбу, магнит собирает все монеты.</p>
+        <button class="back">Назад</button>
+      </section>
+      <p id="save-warning" hidden>Хранилище недоступно. Прогресс сохранится только до закрытия страницы.</p>
+    </div>
+    <main id="app" inert>
       <div id="game">
         <header id="hud">
           <div class="hud-top">
             <div class="hud-stats">
-              <span id="hearts" class="hearts" aria-label="Здоровье"></span>
+              <div class="health">
+                <progress id="health-bar" value="70" max="70" aria-label="Здоровье"></progress>
+                <span id="health-text">70 / 70</span>
+              </div>
               <span id="score"></span>
               <span id="best-score"></span>
               <span id="timer"></span>

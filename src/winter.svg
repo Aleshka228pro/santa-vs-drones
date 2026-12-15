@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 620">
+ <defs>
+  <linearGradient id="ice" x2="0" y2="1"><stop stop-color="#6fb8ea"/><stop offset="1" stop-color="#3763a6"/></linearGradient>
+  <linearGradient id="snow" x2="0" y2="1"><stop stop-color="#a0ddff"/><stop offset="1" stop-color="#5088cd"/></linearGradient>
+  <g id="fir">
+   <path fill="#09244f" d="M0 0Q-10 45-36 71L-23 69Q-28 84-52 108L-33 106Q-39 121-64 146L-43 144Q-52 163-74 181Q0 199 74 181Q55 165 44 144L65 147Q45 125 35 106L54 109Q34 89 23 69L37 72Q13 42 0 0"/>
+   <path fill="#467bc1" d="M0 0Q-11 38-35 65Q-18 66-6 55Q13 68 35 65Q15 43 0 0M-23 70Q-32 89-51 102Q-29 105-13 95Q3 110 17 96L48 101L28 82Q0 96-23 70M-35 110L-63 140Q-32 143-20 133Q0 150 22 133L61 141L41 120Q-1 135-35 110"/>
+   <path fill="#96dfff" d="M0 0Q-16 46-35 59Q-27 64-7 51Q12 62 29 59Q7 24 0 0M-22 70L-51 98Q-25 97-11 85L6 92Z"/>
+  </g>
+  <g id="ridge" fill="#22518d">
+   <path id="pine" d="M0 0l-10 28h4l-10 20h6l-12 21h7l-14 23h58L15 69h7L10 48h6L6 28h4Z"/>
+   <use href="#pine" transform="translate(36 17) scale(.8)"/>
+   <use href="#pine" transform="translate(76 -34) scale(1.4)"/>
+   <use href="#pine" transform="translate(120 -6) scale(1.1)"/>
+   <use href="#pine" transform="translate(152 12) scale(.9)"/>
+  </g>
+  <pattern id="forest" width="180" height="150" patternUnits="userSpaceOnUse" y="270">
+   <use href="#ridge" y="42"/>
+   <path fill="#22518d" d="M0 110h180v40H0z"/>
+  </pattern>
+  <g id="house">
+   <path fill="#172f62" d="M-50 0v-65l50-47 50 47V0"/>
+   <path stroke="#203868" stroke-width="15" d="M31-80v-34"/>
+   <path stroke="#c1ecff" stroke-width="13" stroke-linecap="round" fill="none" d="M-62-60L0-118 62-60"/>
+   <path fill="#ffc76c" d="M-35-54h10v13h-10zm14 0h10v13h-10zm-14 17h10v13h-10zm14 0h10v13h-10zm40-16h16v26H19z"/>
+  </g>
+ </defs>
+ <path fill="url(#ice)" d="M0 230L175 59 245 130 315 86 548 295 680 202 870 350 1080 185 1150 227 1380 41 1440 112 1490 82 1600 195V620H0Z"/>
+ <path fill="#a9e3ff" d="M67 165L175 59 245 130 315 86 425 185 317 129 335 164 287 123 241 163 174 93 141 153 145 122ZM1235 158L1380 41 1440 112 1490 82 1570 164 1489 116 1441 141 1383 84 1397 149 1358 91 1316 145 1321 116Z"/>
+ <path fill="#315898" d="M0 127L239 278 332 212 563 334 834 294 1012 359 1263 165 1340 246 1600 111V620H0Z"/>
+ <path fill="url(#forest)" d="M0 270h1600v150H0z"/>
+ <path fill="#82c5f5" d="M0 350Q380 516 820 423T1600 330V620H0Z"/>
+ <use href="#house" transform="translate(1250 404) scale(.92)"/>
+ <use href="#house" transform="translate(1360 389) scale(.6)"/>
+ <use href="#house" transform="translate(330 443) scale(.64)"/>
+ <path fill="url(#snow)" d="M0 319Q495 584 1024 430Q1410 319 1600 401V620H0Z"/>
+ <path fill="#3964a6" d="M0 451Q447 377 806 518Q1218 359 1600 416V620H0Z"/>
+ <use href="#fir" transform="translate(220 213) scale(1.5)"/>
+ <use href="#fir" transform="translate(1470 143) scale(2)"/>
+ <use href="#fir" transform="translate(40 43) scale(3)"/>
+ <use href="#fir" transform="translate(1580 10) scale(3.2)"/>
+ <use href="#fir" transform="translate(331 397) scale(.82)"/>
+ <use href="#fir" transform="translate(1350 312) scale(1.25)"/>
+ <path fill="url(#snow)" d="M0 484Q324 476 566 554T1200 515Q1400 457 1600 470V620H0Z"/>
+ <path fill="#254784" d="M0 509Q413 493 734 620H0ZM1600 490Q1270 480 906 620H1600Z"/>
+ <use href="#fir" transform="translate(124 288) scale(1.95)"/>
+ <use href="#fir" transform="translate(1528 267) scale(2.2)"/>
+</svg>

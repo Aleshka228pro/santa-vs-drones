@@ -46,7 +46,7 @@ export class Buffs {
       if (Phaser.Math.Distance.Between(player.x, player.y, buff.view.x, buff.view.y) > PLAYER_RADIUS + BUFF_RADIUS) continue;
       if (buff.type === 'heal' && health === maxHealth) continue;
 
-      if (buff.type === 'heal') health = Math.min(maxHealth, health + 1);
+      if (buff.type === 'heal') health = Math.min(maxHealth, health + maxHealth / 4);
       if (buff.type === 'shield') {
         this.shieldHp = 1;
         this.shieldUntilMs = elapsedMs + SHIELD_DURATION_MS;
