@@ -265,7 +265,7 @@ canvas { display: block; touch-action: none; }
 }
 
 .menu-panel.level-panel {
-  width: min(100%, 790px);
+  width: min(100%, 520px);
   border-color: #78ade8;
   padding: clamp(12px, 2vw, 22px);
   background: #0c2244;
@@ -276,7 +276,7 @@ canvas { display: block; touch-action: none; }
 .choices {
   display: grid;
   gap: 10px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
 }
 .choices button {
   --accent: #ffda79;
@@ -301,18 +301,19 @@ canvas { display: block; touch-action: none; }
 .choices img { width: 48px; height: 48px; object-fit: contain; }
 .choices strong { color: var(--accent); }
 .choices small { display: block; font-size: 13px; font-weight: normal; margin-top: 4px; line-height: 1.25; }
-.choices .rank { margin-left: auto; font-size: 13px; }
+.choices .rank { margin-left: auto; font-size: 13px; text-align: center; }
+.choices .rank b { display: block; margin-bottom: 3px; font-size: 11px; color: var(--accent); }
 .choices kbd { border: 1px solid #6784af; border-radius: 5px; background: #091a34; padding: 3px 6px; font: bold 13px Arial; }
-@media (max-width: 720px) {
+@media (max-width: 480px) {
   .game-overlay:has(.level-panel) { padding: 5px; }
   .menu-panel.level-panel { padding: 9px; }
   .level-panel p { font-size: 12px; margin-bottom: 8px; }
   .choices { gap: 6px; }
-  .level-panel .choices button { min-height: 96px; padding: 4px; flex-direction: column; justify-content: center; gap: 2px; text-align: center; font-size: clamp(12px, 3.6vw, 15px); }
-  .choices small { margin-top: 2px; font-size: 11px; }
+  .level-panel .choices button { min-height: 80px; padding: 8px; gap: 6px; font-size: clamp(12px, 3.8vw, 15px); }
+  .choices small { margin-top: 3px; font-size: 12px; }
   .choices img { width: 38px; height: 38px; }
-  .choices .rank, .choices kbd { position: absolute; top: 6px; right: 6px; font-size: 11px; }
-  .choices kbd { left: 6px; right: auto; padding: 1px 4px; }
+  .choices .rank, .choices kbd { font-size: 11px; }
+  .choices kbd { padding: 2px 4px; }
 }
 @media (max-height: 630px) {
   .game-overlay:has(.level-panel) { position: fixed; }

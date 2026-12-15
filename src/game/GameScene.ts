@@ -35,6 +35,28 @@ const BACKGROUND_STARS = 340;
 type Coin = { view: Phaser.GameObjects.Arc; xpReward: number; radius: number };
 type WeaponId = 'gift' | 'snowflake' | 'bomb';
 type Choice = WeaponId | BonusId;
+const CHOICE_LIMIT = 3;
+
+function drawChoices(level: number, available: Choice[], owned: Set<Choice>): Choice[] {
+  if (available.length <= CHOICE_LIMIT) return available;
+  const choices = new Set<Choice>();
+  const upgrades = available.filter(id => owned.has(id));
+  const priorityChance = level % 2 === 0 ? 0.6 : 0.3;
+
+  // Две независимые попытки. При повторе свободное место уйдёт в общий розыгрыш.
+  if (upgrades.length) {
+    for (let roll = 0; roll < 2; roll++) {
+      if (Math.random() < priorityChance) choices.add(Phaser.Utils.Array.GetRandom(upgrades));
+    }
+  }
+  const pool = available.filter(id => !choices.has(id));
+  while (choices.size < CHOICE_LIMIT) {
+    const index = Math.floor(Math.random() * pool.length);
+    choices.add(pool.splice(index, 1)[0]);
+  }
+  return [...choices];
+}
+
 const weaponIcons = {
   gift: { name: 'Подаркомёт', image: 'gift-red.png' },
   snowflake: { name: 'Снежинка', image: 'snowflake.png' },
@@ -173,7 +195,7 @@ export class GameScene extends Phaser.Scene {
       });
       this.wasd = keys as typeof this.wasd;
       const onNumber = (event: KeyboardEvent) => {
-        if (this.upgradeOpen && !event.repeat && /^[1-8]$/.test(event.key)) this.chooseUpgrade(Number(event.key) - 1);
+        if (this.upgradeOpen && !event.repeat && /^[1-3]$/.test(event.key)) this.chooseUpgrade(Number(event.key) - 1);
       };
       this.input.keyboard.on('keydown', onNumber);
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.keyboard?.off('keydown', onNumber));
@@ -589,11 +611,13 @@ export class GameScene extends Phaser.Scene {
   }
 
   private showUpgradeMenu(): void {
-    this.upgradeChoices = [];
-    if (this.giftLauncher.canUpgrade) this.upgradeChoices.push('gift');
-    if (this.snowflake.canUpgrade) this.upgradeChoices.push('snowflake');
-    if (this.bomb.canUpgrade) this.upgradeChoices.push('bomb');
-    this.upgradeChoices.push(...this.runBonuses.available());
+    const available: Choice[] = [];
+    if (this.giftLauncher.canUpgrade) available.push('gift');
+    if (this.snowflake.canUpgrade) available.push('snowflake');
+    if (this.bomb.canUpgrade) available.push('bomb');
+    available.push(...this.runBonuses.available());
+    const owned = new Set<Choice>([...this.equippedWeapons, ...this.runBonuses.levels.keys()]);
+    this.upgradeChoices = drawChoices(this.level, available, owned);
     if (!this.upgradeChoices.length) return;
     this.upgradeOpen = true;
     const panel = this.createPanel(`Уровень ${this.level}`, 'Выбери одно улучшение до конца забега');
@@ -609,7 +633,7 @@ export class GameScene extends Phaser.Scene {
       const [rank, limit, effect] = this.choiceDetails(id);
       button.innerHTML = `<img alt="" src="./images/${image}">
         <span><strong>${name}</strong><small>${effect}</small></span>
-        <span class="rank">${rank + 1}/${limit}</span><kbd>${index + 1}</kbd>`;
+        <span class="rank">${rank === 0 ? '<b>Новое</b>' : ''}${rank + 1}/${limit}</span><kbd>${index + 1}</kbd>`;
       button.onclick = () => this.chooseUpgrade(index);
       list.append(button);
     });
