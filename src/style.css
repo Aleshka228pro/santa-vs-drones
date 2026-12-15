@@ -76,6 +76,9 @@ body { overflow: hidden; }
 }
 .loadout-slot.equipped { border-color: #f8df9f; background: #30455a; }
 .loadout-slot img { width: 100%; height: 100%; object-fit: contain; padding: 3px; }
+#bonus-slots .equipped { border-color: #64e6cd; background: #103f51; }
+#bonus-slots .slot-level { background: #75efd7; }
+#bonus-slots img { padding: 0; scale: 1.18; }
 .slot-level {
   position: absolute;
   right: -3px;
@@ -207,6 +210,64 @@ canvas { display: block; touch-action: none; }
 
 .menu-panel button + button { display: block; margin: 10px auto 0; }
 .menu-panel button.secondary { background: #23486a; color: white; }
+
+.menu-panel.level-panel {
+  width: min(100%, 790px);
+  border-color: #78ade8;
+  padding: clamp(12px, 2vw, 22px);
+  background: #0c2244;
+  border-radius: 20px;
+}
+.level-panel h2 { margin: 0; font-size: clamp(22px, 3vw, 30px); }
+.level-panel p { margin: 4px 0 15px; font-size: 15px; }
+.choices {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.choices button {
+  --accent: #ffda79;
+  display: flex;
+  position: relative;
+  align-items: center;
+  text-align: left;
+  background: linear-gradient(110deg, #324565, #192e4e);
+  color: #fff;
+  width: 100%;
+  min-height: 84px;
+  padding: 12px 10px;
+  gap: 10px;
+  border: 1px solid #51678b;
+  border-bottom: 3px solid var(--accent);
+  font-size: 16px;
+  border-radius: 12px;
+}
+.choices button + button { display: flex; margin: 0; }
+.choices .bonus-choice { --accent: #73f5d6; background: linear-gradient(110deg, #16465c, #142f4d); }
+.choices button:hover, .choices button:focus-visible { background: #23578d; outline: 2px solid var(--accent); outline-offset: 0; }
+.choices img { width: 48px; height: 48px; object-fit: contain; }
+.choices strong { color: var(--accent); }
+.choices small { display: block; font-size: 13px; font-weight: normal; margin-top: 4px; line-height: 1.25; }
+.choices .rank { margin-left: auto; font-size: 13px; }
+.choices kbd { border: 1px solid #6784af; border-radius: 5px; background: #091a34; padding: 3px 6px; font: bold 13px Arial; }
+@media (max-width: 720px) {
+  .game-overlay:has(.level-panel) { padding: 5px; }
+  .menu-panel.level-panel { padding: 9px; }
+  .level-panel p { font-size: 12px; margin-bottom: 8px; }
+  .choices { gap: 6px; }
+  .level-panel .choices button { min-height: 96px; padding: 4px; flex-direction: column; justify-content: center; gap: 2px; text-align: center; font-size: clamp(12px, 3.6vw, 15px); }
+  .choices small { margin-top: 2px; font-size: 11px; }
+  .choices img { width: 38px; height: 38px; }
+  .choices .rank, .choices kbd { position: absolute; top: 6px; right: 6px; font-size: 11px; }
+  .choices kbd { left: 6px; right: auto; padding: 1px 4px; }
+}
+@media (max-height: 630px) {
+  .game-overlay:has(.level-panel) { position: fixed; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .level-panel .choices button { min-height: 56px; padding-block: 4px; }
+  .choices img { width: 32px; height: 32px; }
+}
 
 @media (max-width: 700px) {
   #hud { padding: 5px 8px; }

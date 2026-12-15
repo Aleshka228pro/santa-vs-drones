@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { closestDrone, damageDrone, type Drone } from '../enemies/drones';
+import type { DroneHit } from '../hitEffects';
+import { closestDrone, type Drone } from '../enemies/drones';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
 const GIFT_SPEED = 560;
@@ -26,8 +27,6 @@ export function preloadGifts(scene: Phaser.Scene): void {
 }
 
 export class GiftLauncher {
-  constructor(private readonly damageMultiplier = 1) {}
-
   level = 1;
   private fireTimer = 400;
   private gifts: Gift[] = [];
@@ -96,18 +95,14 @@ export class GiftLauncher {
     }
   }
 
-  checkHits(drones: Drone[], onKill: (x: number, y: number, xpReward: number) => void): void {
+  checkHits(drones: Drone[], onHit: DroneHit): void {
     for (let i = this.gifts.length - 1; i >= 0; i--) {
       const gift = this.gifts[i];
       for (let j = drones.length - 1; j >= 0; j--) {
         const drone = drones[j];
         if (Phaser.Math.Distance.Between(gift.view.x, gift.view.y, drone.view.x, drone.view.y) > drone.radius + 8) continue;
         let ricocheted = false;
-        if (damageDrone(drone, GIFT_DAMAGE * this.damageMultiplier)) {
-          const x = drone.view.x;
-          const y = drone.view.y;
-          drone.view.destroy();
-          drones.splice(j, 1);
+        if (onHit(j, GIFT_DAMAGE, 'gift')) {
           if (gift.ricochetsLeft > 0) {
             gift.ricochetsLeft--;
             gift.target = closestDrone(drones, gift.view.x, gift.view.y);
@@ -116,7 +111,6 @@ export class GiftLauncher {
               ricocheted = true;
             }
           }
-          onKill(x, y, drone.xpReward);
         }
         if (!ricocheted) {
           gift.view.destroy();

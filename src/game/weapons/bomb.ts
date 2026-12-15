@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { closestDrone, damageDrone, type Drone } from '../enemies/drones';
+import type { DroneHit } from '../hitEffects';
+import { closestDrone, type Drone } from '../enemies/drones';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
 const BOMB_BASE_DAMAGE = 6;
@@ -24,8 +25,6 @@ type BombShot = {
 type Explosion = { view: Phaser.GameObjects.Arc; remainingMs: number };
 
 export class Bomb {
-  constructor(private readonly damageMultiplier = 1) {}
-
   level = 0;
   private fireTimer = 0;
   private shots: BombShot[] = [];
@@ -57,7 +56,7 @@ export class Bomb {
     this.fireTimer = this.delayMs(fireRateMultiplier);
   }
 
-  update(scene: Phaser.Scene, deltaMs: number, drones: Drone[], onKill: (x: number, y: number, xpReward: number) => void): void {
+  update(scene: Phaser.Scene, deltaMs: number, drones: Drone[], onHit: DroneHit): void {
     for (let i = this.explosions.length - 1; i >= 0; i--) {
       const explosion = this.explosions[i];
       explosion.remainingMs -= deltaMs;
@@ -89,31 +88,25 @@ export class Bomb {
         Phaser.Math.Distance.Between(shot.view.x, shot.view.y, drone.view.x, drone.view.y) <= drone.radius + BOMB_SIZE / 2);
       if (hit || shot.remainingMs <= 0 || shot.view.x < 0 || shot.view.x > WORLD_WIDTH ||
           shot.view.y < 0 || shot.view.y > WORLD_HEIGHT) {
-        this.explode(scene, shot.view.x, shot.view.y, drones, onKill);
+        this.explode(scene, shot.view.x, shot.view.y, drones, onHit);
         shot.view.destroy();
         this.shots.splice(i, 1);
       }
     }
   }
 
-  private explode(scene: Phaser.Scene, x: number, y: number, drones: Drone[], onKill: (x: number, y: number, xpReward: number) => void): void {
+  private explode(scene: Phaser.Scene, x: number, y: number, drones: Drone[], onHit: DroneHit): void {
     const areaLevels = Number(this.level >= 2) + Number(this.level >= 3) +
       Number(this.level >= 6) + Number(this.level >= 9);
     const radius = BOMB_BASE_RADIUS * AREA_BONUS ** areaLevels;
     const view = scene.add.circle(x, y, radius, 0xff8a30, 0.28)
       .setStrokeStyle(3, 0xffad52, 0.7).setDepth(2);
     this.explosions.push({ view, remainingMs: EXPLOSION_DISPLAY_MS });
-    const damage = BOMB_BASE_DAMAGE * this.damageMultiplier * (this.level >= 10 ? 2 : 1);
+    const damage = BOMB_BASE_DAMAGE * (this.level >= 10 ? 2 : 1);
     for (let i = drones.length - 1; i >= 0; i--) {
       const drone = drones[i];
       if (Phaser.Math.Distance.Between(x, y, drone.view.x, drone.view.y) > radius + drone.radius) continue;
-      if (damageDrone(drone, damage)) {
-        const killX = drone.view.x;
-        const killY = drone.view.y;
-        drone.view.destroy();
-        drones.splice(i, 1);
-        onKill(killX, killY, drone.xpReward);
-      }
+      onHit(i, damage, 'bomb');
     }
   }
 

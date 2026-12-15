@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { damageDrone, type Drone } from '../enemies/drones';
+import type { DroneHit } from '../hitEffects';
+import { type Drone } from '../enemies/drones';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
 const SNOWFLAKE_DAMAGE = 5;
@@ -23,8 +24,6 @@ type SnowflakeShot = {
 };
 
 export class Snowflake {
-  constructor(private readonly damageMultiplier = 1) {}
-
   level = 0;
   private fireTimer = 0;
   private shots: SnowflakeShot[] = [];
@@ -81,8 +80,8 @@ export class Snowflake {
     }
   }
 
-  checkHits(drones: Drone[], onKill: (x: number, y: number, xpReward: number) => void): void {
-    const damage = SNOWFLAKE_DAMAGE * this.damageMultiplier * (this.level >= 7 ? SNOWFLAKE_DAMAGE_BONUS : 1);
+  checkHits(drones: Drone[], onHit: DroneHit): void {
+    const damage = SNOWFLAKE_DAMAGE * (this.level >= 7 ? SNOWFLAKE_DAMAGE_BONUS : 1);
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const shot = this.shots[i];
       for (let j = drones.length - 1; j >= 0; j--) {
@@ -90,13 +89,7 @@ export class Snowflake {
         if (shot.hitDrones.has(drone) ||
             Phaser.Math.Distance.Between(shot.view.x, shot.view.y, drone.view.x, drone.view.y) > drone.radius + SNOWFLAKE_SIZE / 2) continue;
         shot.hitDrones.add(drone);
-        if (damageDrone(drone, damage)) {
-          const x = drone.view.x;
-          const y = drone.view.y;
-          drone.view.destroy();
-          drones.splice(j, 1);
-          onKill(x, y, drone.xpReward);
-        }
+        onHit(j, damage, 'snowflake');
         shot.hitsLeft--;
         if (shot.hitsLeft === 0) {
           shot.view.destroy();
