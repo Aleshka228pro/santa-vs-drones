@@ -3,8 +3,8 @@ import type { DroneHit } from '../hitEffects';
 import { type Drone } from '../enemies/drones';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
-// Индекс — уровень оружия. На 7-м уровне сохраняется прирост +25% от 7 до 8,75.
-const SNOWFLAKE_DAMAGE_BY_LEVEL = [0, 5, 5.4, 5.8, 6.2, 6.6, 7, 8.75, 9, 9.5, 10] as const;
+// Индекс — уровень оружия, 0 — Снежинка ещё не выбрана.
+const SNOWFLAKE_DAMAGE_BY_LEVEL = [0, 5, 6, 6, 7, 7, 8, 9, 9, 9, 10] as const;
 const SNOWFLAKE_BASE_SPEED = 480;
 const SNOWFLAKE_BASE_DELAY_MS = 1200;
 const SNOWFLAKE_RATE_BONUS = 1.07;

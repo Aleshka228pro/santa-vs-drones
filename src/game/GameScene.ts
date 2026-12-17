@@ -848,20 +848,19 @@ export class GameScene extends Phaser.Scene {
 
   private snowflakeUpgradeLabel(): string {
     const nextLevel = this.snowflake.level + 1;
-    const damage = snowflakeDamage(nextLevel).toLocaleString('ru-RU');
+    if (nextLevel === 1) return `Открыть · базовый урон ${snowflakeDamage(1)}`;
+    const damageGain = snowflakeDamage(nextLevel) - snowflakeDamage(this.snowflake.level);
     const bonuses: Record<number, string> = {
-      1: 'Открыть',
       2: '+1 снаряд',
       3: 'скорострельность +7%',
       4: 'скорострельность +7%',
       5: 'скорость снаряда +40%',
       6: 'пробивает одного врага',
-      7: 'урон +25%',
       8: 'скорострельность +7%',
       9: '+1 снаряд',
       10: '+1 снаряд',
     };
-    return `${bonuses[nextLevel]} · базовый урон ${damage}`;
+    return [bonuses[nextLevel], damageGain > 0 ? `+${damageGain} урон` : ''].filter(Boolean).join(' · ');
   }
 
   private bombUpgradeLabel(): string {
