@@ -4,6 +4,7 @@ import type { DroneHit } from '../hitEffects';
 
 const BASE_DAMAGE = 3.5;
 const ORBIT_RADIUS = 105;
+const EXTENDED_ORBIT_RADIUS = Math.round(ORBIT_RADIUS * 1.1);
 const ORBIT_MS = 3000 / 1.1;
 const SIZE = 32;
 const ACTIVE_MS = 7000;
@@ -17,8 +18,8 @@ const upgrades = [
   '+1 леденец',
   '+10% к скорости вращения',
   '+1 леденец · +1 с к длительности',
-  '+10% к скорости вращения',
-  '+1 леденец · +0,5 к урону',
+  '+10% к скорости вращения · +10% к размеру',
+  '+1 леденец · +0,5 к урону · +10% к размеру и радиусу вращения',
   '+15% к размеру леденцов',
   '−1 с перезарядки',
   '+1 с к длительности',
@@ -81,7 +82,10 @@ export class CandyCanes {
 
   private rotate(scene: Phaser.Scene, step: number, player: Phaser.GameObjects.Image, left: number): void {
     const count = 1 + Number(this.level >= 2) + Number(this.level >= 4) + Number(this.level >= 6);
-    const size = SIZE * (1 + (this.level >= 7 ? 0.15 : 0) + (this.level >= 10 ? 0.10 : 0));
+    const sizeBonus = 10 * (Number(this.level >= 5) + Number(this.level >= 6) + Number(this.level >= 10))
+      + (this.level >= 7 ? 15 : 0);
+    const size = Math.round(SIZE * (1 + sizeBonus / 100));
+    const orbitRadius = this.level >= 6 ? EXTENDED_ORBIT_RADIUS : ORBIT_RADIUS;
     const speed = 1 + 0.1 * (Number(this.level >= 3) + Number(this.level >= 5));
     this.angle = (this.angle + FULL_TURN * speed * step / ORBIT_MS) % FULL_TURN;
     const alpha = left < WARNING_MS ? 0.65 + 0.35 * Math.cos(3 * FULL_TURN * left / WARNING_MS) : 1;
@@ -93,8 +97,8 @@ export class CandyCanes {
     for (let i = 0; i < count; i++) {
       const { view } = this.canes[i];
       const angle = this.angle + i * FULL_TURN / count;
-      const x = player.x + ORBIT_RADIUS * Math.cos(angle);
-      const y = player.y + ORBIT_RADIUS * Math.sin(angle);
+      const x = player.x + orbitRadius * Math.cos(angle);
+      const y = player.y + orbitRadius * Math.sin(angle);
       if (view.displayWidth !== size) view.setDisplaySize(size, size);
       view.setPosition(x, y).setRotation(angle + Math.PI / 3).setVisible(true).setAlpha(alpha);
     }
