@@ -3,14 +3,15 @@ import type { DroneHit } from '../hitEffects';
 import { closestDrone, type Drone } from '../enemies/drones';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
-const BOMB_BASE_DAMAGE = 6;
+export const BOMB_BASE_DAMAGE = 5;
 const BOMB_BASE_RADIUS = 80;
 const BOMB_BASE_SPEED = 280;
 const BOMB_BASE_DELAY_MS = 2200;
 const BOMB_SIZE = 32;
 const BOMB_LIFETIME_MS = 3800;
 const EXPLOSION_DISPLAY_MS = 350;
-const AREA_BONUS = 1.2;
+export const BOMB_RADIUS_PERCENT = 15;
+const RADIUS_BONUS = 1 + BOMB_RADIUS_PERCENT / 100;
 const SPEED_BONUS = 1.2;
 export const BOMB_MAX_LEVEL = 10;
 
@@ -88,9 +89,9 @@ export class Bomb {
   }
 
   private explode(scene: Phaser.Scene, x: number, y: number, drones: Drone[], onHit: DroneHit): void {
-    const areaLevels = Number(this.level >= 2) + Number(this.level >= 3) +
+    const radiusLevels = Number(this.level >= 2) + Number(this.level >= 3) +
       Number(this.level >= 6) + Number(this.level >= 9);
-    const radius = BOMB_BASE_RADIUS * AREA_BONUS ** areaLevels;
+    const radius = BOMB_BASE_RADIUS * RADIUS_BONUS ** radiusLevels;
     const view = scene.add.circle(x, y, radius, 0xff8a30, 0.28)
       .setStrokeStyle(3, 0xffad52, 0.7).setDepth(2);
     this.explosions.push({ view, remainingMs: EXPLOSION_DISPLAY_MS });

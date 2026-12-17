@@ -18,7 +18,7 @@ export const buffInfo = {
   heal: { name: 'Аптечка', size: 56, detail: 'Восстановить 25% максимального здоровья' },
   shield: { name: 'Щит', size: 46, detail: `Защита от одного удара на ${SHIELD_DURATION_MS / 1000} с` },
   rapid: { name: 'Скорострельность', size: 62, detail: `+50% к скорострельности на ${RAPID_FIRE_DURATION_MS / 1000} с` },
-  magnet: { name: 'Магнит', size: 62, detail: 'Собрать все монеты на карте' },
+  magnet: { name: 'Магнит', size: 62, detail: 'Собрать все монеты и жетоны опыта' },
 };
 type Buff = { view: Phaser.GameObjects.Image; type: BuffType; expiresAtMs: number };
 

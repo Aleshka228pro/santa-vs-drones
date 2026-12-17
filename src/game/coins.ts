@@ -1,7 +1,11 @@
 import Phaser from 'phaser';
 import { PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from './world';
 
-const RADII = [9, 12, 15]; // медь, серебро, золото
+const RADII = [9, 12, 15, 18]; // медь, серебро, золото, жетон опыта
+const XP_FRAME = 3;
+const GOLD_VALUE = 10;
+const BOSS_GOLD_COUNT = 5;
+const CHEST_OFFSET = 56;
 const MAX_RADIUS = Math.max(...RADII);
 const CELL = 160;
 const COLUMNS = Math.ceil(WORLD_WIDTH / CELL);
@@ -12,6 +16,33 @@ const STACK_COLUMNS = Math.ceil(WORLD_WIDTH / STACK);
 const PICKUP_BASE = PLAYER_RADIUS + 3;
 const ATLAS = 'coin-sizes';
 type Coin = { x: number; y: number; xp: number; frame: number };
+export type PickupReward = { xp: number; coins: number };
+
+function drawXpToken(ctx: CanvasRenderingContext2D, left: number, size: number): void {
+  const center = size / 2;
+  ctx.save();
+  ctx.translate(left + center, center);
+  const fill = ctx.createLinearGradient(0, -center, 0, center);
+  fill.addColorStop(0, '#e99cff');
+  fill.addColorStop(0.5, '#9940ed');
+  fill.addColorStop(1, '#4b1f98');
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const angle = (i * Math.PI) / 3;
+    ctx.lineTo(Math.cos(angle) * (center - 2), Math.sin(angle) * (center - 2));
+  }
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#f1cbff';
+  ctx.stroke();
+  ctx.font = 'bold 14px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fff';
+  ctx.fillText('XP', 0, 5);
+  ctx.restore();
+}
 
 // Blitter рисует все монеты одним слоем. Размеры кадров готовим один раз.
 function prepareAtlas(scene: Phaser.Scene): void {
@@ -25,7 +56,8 @@ function prepareAtlas(scene: Phaser.Scene): void {
   RADII.forEach((radius, frame) => {
     const size = radius * 2 + 2;
     const left = frame * side;
-    ctx.drawImage(source, frame * 64, 0, 64, 64, left, 0, size, size);
+    if (frame === XP_FRAME) drawXpToken(ctx, left, size);
+    else ctx.drawImage(source, frame * 64, 0, 64, 64, left, 0, size, size);
     atlas.add(frame, 0, left, 0, size, size);
   });
   atlas.refresh();
@@ -37,6 +69,7 @@ export class Coins {
   private readonly slots: Phaser.GameObjects.Bob[] = [];
   private readonly stacks = new Set<number>();
   private total = 0;
+  private totalCoins = 0;
   private dirty = true;
   private readonly lastView = new Phaser.Geom.Rectangle();
 
@@ -52,9 +85,26 @@ export class Coins {
 
   get available(): boolean { return this.total > 0; }
 
+  dropBossLoot(x: number, y: number, xp: number): void {
+    // Пять монет и жетон лежат кольцом вокруг сундука.
+    const count = BOSS_GOLD_COUNT + 1;
+    for (let i = 0; i < count; i++) {
+      const angle = i * 2 * Math.PI / count - Math.PI / 2;
+      const px = x + Math.cos(angle) * CHEST_OFFSET;
+      const py = y + Math.sin(angle) * CHEST_OFFSET;
+      if (i === 0) this.addPickup(px, py, xp, XP_FRAME);
+      else this.drop(px, py, GOLD_VALUE);
+    }
+  }
+
   drop(x: number, y: number, xp: number): void {
-    const frame = xp >= 10 ? 2 : xp >= 3 ? 1 : 0;
+    this.addPickup(x, y, xp, xp >= GOLD_VALUE ? 2 : xp >= 3 ? 1 : 0);
+    this.totalCoins += xp;
+  }
+
+  private addPickup(x: number, y: number, xp: number, frame: number): void {
     const radius = RADII[frame];
+    x = Phaser.Math.Clamp(x, radius, WORLD_WIDTH - radius);
     y = Phaser.Math.Clamp(y, radius, WORLD_HEIGHT - radius);
     const id = Math.floor(y / CELL) * COLUMNS + Math.floor(x / CELL);
     let cell = this.cells.get(id);
@@ -79,10 +129,11 @@ export class Coins {
     }
   }
 
-  collect(x: number, y: number, pickup: number, needed: number): number {
-    if (!this.total) return 0;
+  collect(x: number, y: number, pickup: number, needed: number): PickupReward | undefined {
+    if (!this.total) return;
     const reach = (PICKUP_BASE + MAX_RADIUS) * pickup;
-    let reward = 0;
+    let xp = 0;
+    let coins = 0;
     for (const cell of this.cellsIn(x - reach, y - reach, x + reach, y + reach)) {
       for (let i = cell.length - 1; i >= 0; i--) {
         const coin = cell[i];
@@ -91,17 +142,23 @@ export class Coins {
         cell.splice(i, 1);
         this.dirty = true;
         this.total -= coin.xp;
-        reward += coin.xp;
-        if (reward >= needed) return reward;
+        xp += coin.xp;
+        if (coin.frame !== XP_FRAME) {
+          this.totalCoins -= coin.xp;
+          coins += coin.xp;
+        }
+        if (xp >= needed) return { xp, coins };
       }
     }
-    return reward;
+    if (xp) return { xp, coins };
   }
 
-  collectAll(): number {
-    const reward = this.total;
+  collectAll(): PickupReward | undefined {
+    if (!this.total) return;
+    const reward = { xp: this.total, coins: this.totalCoins };
     this.cells.clear();
     this.total = 0;
+    this.totalCoins = 0;
     this.dirty = true;
     return reward;
   }

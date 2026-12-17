@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { GAME_BALANCE } from './balance';
-import { Coins } from './coins';
+import { Coins, type PickupReward } from './coins';
 import { Buffs, buffInfo, type BuffType } from './buffs/buffs';
 import { BuffEffects } from './buffs/buffEffects';
 import { BONUS_LIMIT, bonuses, RunBonuses, type BonusId } from './buffs/runBonuses';
@@ -8,7 +8,7 @@ import { HitEffects, type DroneHit } from './hitEffects';
 import { damageDrone, isBoss, isReinforcement, moveDrones, preloadDrones, spawnDrone, type Drone } from './enemies/drones';
 import { Bosses } from './enemies/bosses';
 import { TouchControls } from './input/touchControls';
-import { Bomb, BOMB_MAX_LEVEL } from './weapons/bomb';
+import { Bomb, BOMB_BASE_DAMAGE, BOMB_MAX_LEVEL, BOMB_RADIUS_PERCENT } from './weapons/bomb';
 import { GiftLauncher, GIFT_LAUNCHER_MAX_LEVEL, GIFT_LAUNCHER_RICOCHET_LEVEL, GIFT_RATE_PERCENT, preloadGifts } from './weapons/giftLauncher';
 import { Snowflake, SNOWFLAKE_MAX_LEVEL } from './weapons/snowflake';
 import { MainMenu } from './MainMenu';
@@ -655,24 +655,24 @@ export class GameScene extends Phaser.Scene {
     drone.view.destroy();
     this.drones.splice(index, 1);
     this.score++;
-    if (isBoss(drone)) this.gainExperience(drone.xpReward);
-    else this.coins.drop(x, y, drone.xpReward);
+    if (isBoss(drone)) this.coins.dropBossLoot(x, y, drone.xpReward);
+    else if (drone.xpReward > 0) this.coins.drop(x, y, drone.xpReward);
     return true;
   };
 
   private collectCoins(): void {
     const reward = this.coins.collect(this.player.x, this.player.y, this.stats.pickup, this.xpNeeded() - this.xp);
-    if (reward) this.gainExperience(reward);
+    if (reward) this.applyPickup(reward);
   }
 
   private collectAllCoins(): void {
     const reward = this.coins.collectAll();
-    if (reward) this.gainExperience(reward);
+    if (reward) this.applyPickup(reward);
   }
 
-  private gainExperience(xpReward: number): void {
-    this.earnCoins(xpReward);
-    this.xp += xpReward;
+  private applyPickup({ xp, coins }: PickupReward): void {
+    if (coins) this.earnCoins(coins);
+    this.xp += xp;
     this.processLevelUps();
   }
 
@@ -859,16 +859,17 @@ export class GameScene extends Phaser.Scene {
 
   private bombUpgradeLabel(): string {
     const nextLevel = this.bomb.level + 1;
+    const radius = `радиус взрыва +${BOMB_RADIUS_PERCENT}%`;
     const bonuses: Record<number, string> = {
-      1: 'Открыть · базовый урон по области 6',
-      2: 'область взрыва +20%',
-      3: 'область взрыва +20%',
+      1: `Открыть · базовый урон по области ${BOMB_BASE_DAMAGE}`,
+      2: radius,
+      3: radius,
       4: 'скорострельность +10%',
       5: 'скорость снаряда +20%',
-      6: 'область взрыва +20%',
+      6: radius,
       7: 'скорость снаряда +20%',
       8: 'скорострельность +20%',
-      9: 'область взрыва +20%',
+      9: radius,
       10: 'урон +100%',
     };
     return bonuses[nextLevel];

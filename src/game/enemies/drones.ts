@@ -2,15 +2,15 @@ import Phaser from 'phaser';
 import { GAME_BALANCE } from '../balance';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
-const fastStats = { radius: 18, mass: 0.7, speed: 3, hp: 5, xp: 3 };
+const fastStats = { radius: 18, mass: 0.7, speed: 2.7, hp: 5 };
 const types = {
   normal:    { texture: 'drone',           size: 54,   radius: 18,   mass: 1,   speed: 1,   hp: 10,  xp: 1 },
-  fast:      { texture: 'drone-fast',      size: 70.2, ...fastStats },
-  heavy:     { texture: 'drone-heavy',     size: 86.4, radius: 28.8, mass: 3,   speed: 1,   hp: 25,  xp: 10 },
+  fast:      { texture: 'drone-fast',      size: 70.2, ...fastStats, xp: 3 },
+  heavy:     { texture: 'drone-heavy',     size: 86.4, radius: 28.8, mass: 3,   speed: 1,   hp: 25,  xp: 3 },
   commander: { texture: 'drone-commander', size: 144,  radius: 46,   mass: 10,  speed: 1,   hp: 700, xp: 100 },
   queen:     { texture: 'drone-queen',     size: 160,  radius: 54,   mass: 12,  speed: 0.6, hp: 1000, xp: 200 },
-  mini:      { texture: 'drone-mini',      size: 44,   radius: 14,   mass: 0.6, speed: 1,   hp: 9,   xp: 1 },
-  fastMini:  { texture: 'drone-mini',      size: 54,   ...fastStats },
+  mini:      { texture: 'drone-mini',      size: 44,   radius: 14,   mass: 0.6, speed: 1,   hp: 9,   xp: 0 },
+  fastMini:  { texture: 'drone-mini',      size: 54,   ...fastStats, xp: 0 },
 } as const;
 export type DroneKind = keyof typeof types;
 const COMMANDER_RAGE_HP = types.commander.hp - 400;
