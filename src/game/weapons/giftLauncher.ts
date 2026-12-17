@@ -20,6 +20,7 @@ type Gift = {
   vy: number;
   remainingMs: number;
   ricochetsLeft: number;
+  hitDrones?: Set<Drone>;
 };
 
 function giftVelocity(x: number, y: number, target: Drone) {
@@ -89,10 +90,16 @@ export class GiftLauncher {
       const gift = this.gifts[i];
       for (let j = drones.length - 1; j >= 0; j--) {
         const drone = drones[j];
-        if (Phaser.Math.Distance.Between(gift.view.x, gift.view.y, drone.view.x, drone.view.y) > drone.radius + 8) continue;
-        const destroyed = onHit(j, GIFT_DAMAGE, 'gift');
-        const next = destroyed && gift.ricochetsLeft > 0
-          ? closestDrone(drones, gift.view.x, gift.view.y) : undefined;
+        if (gift.hitDrones?.has(drone) ||
+            Phaser.Math.Distance.Between(gift.view.x, gift.view.y, drone.view.x, drone.view.y) > drone.radius + 8) continue;
+        onHit(j, GIFT_DAMAGE, 'gift');
+        let next: Drone | undefined;
+        if (gift.ricochetsLeft > 0) {
+          // После уничтожения индексы сдвигаются, поэтому запоминаем сами цели.
+          gift.hitDrones ??= new Set<Drone>();
+          gift.hitDrones.add(drone);
+          next = closestDrone(drones, gift.view.x, gift.view.y, gift.hitDrones);
+        }
         if (next) {
           const velocity = giftVelocity(gift.view.x, gift.view.y, next);
           gift.vx = velocity.vx;

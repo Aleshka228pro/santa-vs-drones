@@ -196,10 +196,11 @@ function slide(
   fast.view.y += nx * side * amount;
 }
 
-export function closestDrone(drones: Drone[], x: number, y: number): Drone | undefined {
+export function closestDrone(drones: Drone[], x: number, y: number, excluded?: ReadonlySet<Drone>): Drone | undefined {
   let closest: Drone | undefined;
   let bestDistance = Infinity;
   for (const drone of drones) {
+    if (excluded?.has(drone)) continue;
     const distance = (drone.view.x - x) ** 2 + (drone.view.y - y) ** 2;
     if (distance < bestDistance) {
       closest = drone;

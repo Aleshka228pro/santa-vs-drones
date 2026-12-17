@@ -3,16 +3,20 @@ import type { DroneHit } from '../hitEffects';
 import { type Drone } from '../enemies/drones';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
-const SNOWFLAKE_DAMAGE = 5;
+// Индекс — уровень оружия. На 7-м уровне сохраняется прирост +25% от 7 до 8,75.
+const SNOWFLAKE_DAMAGE_BY_LEVEL = [0, 5, 5.4, 5.8, 6.2, 6.6, 7, 8.75, 9, 9.5, 10] as const;
 const SNOWFLAKE_BASE_SPEED = 480;
 const SNOWFLAKE_BASE_DELAY_MS = 1200;
 const SNOWFLAKE_RATE_BONUS = 1.07;
 const SNOWFLAKE_SPEED_BONUS = 1.4;
-const SNOWFLAKE_DAMAGE_BONUS = 1.25;
 const SNOWFLAKE_SPREAD_RADIANS = Phaser.Math.DegToRad(13);
 const SNOWFLAKE_LIFETIME_MS = 1600;
 const SNOWFLAKE_SIZE = 30;
-export const SNOWFLAKE_MAX_LEVEL = 10;
+export const SNOWFLAKE_MAX_LEVEL = SNOWFLAKE_DAMAGE_BY_LEVEL.length - 1;
+
+export function snowflakeDamage(level: number): number {
+  return SNOWFLAKE_DAMAGE_BY_LEVEL[level];
+}
 
 type SnowflakeShot = {
   view: Phaser.GameObjects.Image;
@@ -81,7 +85,7 @@ export class Snowflake {
   }
 
   checkHits(drones: Drone[], onHit: DroneHit): void {
-    const damage = SNOWFLAKE_DAMAGE * (this.level >= 7 ? SNOWFLAKE_DAMAGE_BONUS : 1);
+    const damage = snowflakeDamage(this.level);
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const shot = this.shots[i];
       for (let j = drones.length - 1; j >= 0; j--) {

@@ -10,7 +10,7 @@ import { Bosses } from './enemies/bosses';
 import { TouchControls } from './input/touchControls';
 import { Bomb, BOMB_BASE_DAMAGE, BOMB_MAX_LEVEL, BOMB_RADIUS_PERCENT } from './weapons/bomb';
 import { GiftLauncher, GIFT_LAUNCHER_MAX_LEVEL, GIFT_LAUNCHER_RICOCHET_LEVEL, GIFT_RATE_PERCENT, preloadGifts } from './weapons/giftLauncher';
-import { Snowflake, SNOWFLAKE_MAX_LEVEL } from './weapons/snowflake';
+import { Snowflake, snowflakeDamage, SNOWFLAKE_MAX_LEVEL } from './weapons/snowflake';
 import { MainMenu } from './MainMenu';
 import { Progress } from './progress';
 import { PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from './world';
@@ -28,9 +28,9 @@ const AFTER_COMMANDER_HEAVY_RATE = 2;
 const MIN_SPAWN_INTERVAL_MS = 450;
 const SPAWN_ACCELERATION = 220;
 const EXTRA_DRONE_AFTER_MS = 75_000;
-const FAST_DRONE_START_MS = 20_000;
-const FAST_DRONE_MIN_INTERVAL_MS = 3_000;
-const FAST_DRONE_MAX_INTERVAL_MS = 8_000;
+const FAST_DRONE_START_MS = 30_000;
+const FAST_DRONE_MID_MS = 90_000;
+const FAST_DRONE_FULL_RATE_MS = 180_000;
 const HEAVY_DRONE_START_MS = 90_000;
 const HEAVY_DRONE_RUSH_MS = 160_000;
 const HEAVY_DRONE_SECOND_RUSH_MS = 420_000;
@@ -43,6 +43,12 @@ const SKY_TILE_SIZE = 600;
 type WeaponId = 'gift' | 'snowflake' | 'bomb';
 type Choice = WeaponId | BonusId;
 const CHOICE_LIMIT = 3;
+
+function fastDroneIntervalMs(elapsedMs: number): number {
+  if (elapsedMs < FAST_DRONE_MID_MS) return Phaser.Math.Between(7_000, 12_000);
+  if (elapsedMs < FAST_DRONE_FULL_RATE_MS) return Phaser.Math.Between(5_000, 9_000);
+  return Phaser.Math.Between(3_000, 8_000);
+}
 
 function drawChoices(level: number, available: Choice[], owned: Set<Choice>): Choice[] {
   if (available.length <= CHOICE_LIMIT) return available;
@@ -299,7 +305,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.fastDroneSpawnTimer <= 0 && free > 0) {
       spawnDrone(this, this.drones, this.survivedMs, undefined, 'fast');
-      this.fastDroneSpawnTimer = Phaser.Math.Between(FAST_DRONE_MIN_INTERVAL_MS, FAST_DRONE_MAX_INTERVAL_MS);
+      this.fastDroneSpawnTimer = fastDroneIntervalMs(this.survivedMs);
       free--;
     }
     if (this.spawnTimer <= 0) {
@@ -842,19 +848,20 @@ export class GameScene extends Phaser.Scene {
 
   private snowflakeUpgradeLabel(): string {
     const nextLevel = this.snowflake.level + 1;
+    const damage = snowflakeDamage(nextLevel).toLocaleString('ru-RU');
     const bonuses: Record<number, string> = {
-      1: 'Открыть · базовый урон 5',
+      1: 'Открыть',
       2: '+1 снаряд',
       3: 'скорострельность +7%',
       4: 'скорострельность +7%',
       5: 'скорость снаряда +40%',
-      6: 'снаряд проходит сквозь одного врага',
+      6: 'пробивает одного врага',
       7: 'урон +25%',
       8: 'скорострельность +7%',
       9: '+1 снаряд',
       10: '+1 снаряд',
     };
-    return bonuses[nextLevel];
+    return `${bonuses[nextLevel]} · базовый урон ${damage}`;
   }
 
   private bombUpgradeLabel(): string {
