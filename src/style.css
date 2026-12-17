@@ -197,7 +197,7 @@ body { overflow: hidden; }
 .boss-bar {
   --accent: #bbff78;
   display: grid;
-  grid-template-columns: 6em 1fr 5em;
+  grid-template-columns: 6em 1fr 5.6em;
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
@@ -340,6 +340,45 @@ canvas { display: block; touch-action: none; }
 
 .menu-panel button + button { display: block; margin: 10px auto 0; }
 .menu-panel button.secondary { background: #23486a; color: white; }
+
+.game-overlay:has(.chest-panel) { position: fixed; }
+.menu-panel.chest-panel {
+  width: min(440px, 100%);
+  padding: clamp(12px, 3vmin, 24px);
+  background: radial-gradient(ellipse at top, #3c4561, #0c2244 70%);
+  border-radius: 20px;
+}
+.chest-panel h2 { font-size: clamp(20px, 5vw, 28px); margin-bottom: 4px; }
+.chest-panel h2::before {
+  content: "";
+  display: block;
+  height: clamp(44px, 12vmin, 84px);
+  background: url('/images/chest.svg') no-repeat center / contain;
+  filter: drop-shadow(0 0 12px #ffd05866);
+}
+.chest-panel p { margin-bottom: 12px; font-size: 14px; }
+.chest-loot { display: grid; gap: 7px; margin-bottom: 14px; }
+.chest-loot > div {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 8px;
+  background: #163661;
+  border: 1px solid #456898;
+  border-radius: 10px;
+  text-align: left;
+  font-size: clamp(13px, 3.5vw, 16px);
+}
+.chest-loot img { width: 40px; }
+.chest-loot small { display: block; color: #b6e3ff; margin-top: 3px; }
+.chest-loot b { margin-left: auto; color: #ffda79; }
+@media (max-height: 410px) {
+  .chest-panel h2::before { display: none; }
+  .chest-panel p { margin-bottom: 6px; }
+  .chest-loot { margin-bottom: 8px; }
+  .chest-loot > div { padding: 4px; }
+  .chest-panel button { padding: 10px 20px; font-size: 16px; }
+}
 
 .game-overlay:has(.result-panel) { position: fixed; }
 .menu-panel.result-panel {

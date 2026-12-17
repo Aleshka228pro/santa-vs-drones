@@ -2,16 +2,19 @@ import Phaser from 'phaser';
 import { GAME_BALANCE } from '../balance';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
+const fastStats = { radius: 18, mass: 0.7, speed: 3, hp: 5, xp: 3 };
 const types = {
   normal:    { texture: 'drone',           size: 54,   radius: 18,   mass: 1,   speed: 1,   hp: 10,  xp: 1 },
-  fast:      { texture: 'drone-fast',      size: 70.2, radius: 18,   mass: 0.7, speed: 3,   hp: 5,   xp: 3 },
+  fast:      { texture: 'drone-fast',      size: 70.2, ...fastStats },
   heavy:     { texture: 'drone-heavy',     size: 86.4, radius: 28.8, mass: 3,   speed: 1,   hp: 25,  xp: 10 },
-  commander: { texture: 'drone-commander', size: 144,  radius: 46,   mass: 10,  speed: 1,   hp: 300, xp: 10 },
-  queen:     { texture: 'drone-queen',     size: 160,  radius: 54,   mass: 12,  speed: 0.6, hp: 500, xp: 10 },
+  commander: { texture: 'drone-commander', size: 144,  radius: 46,   mass: 10,  speed: 1,   hp: 700, xp: 100 },
+  queen:     { texture: 'drone-queen',     size: 160,  radius: 54,   mass: 12,  speed: 0.6, hp: 1000, xp: 200 },
   mini:      { texture: 'drone-mini',      size: 44,   radius: 14,   mass: 0.6, speed: 1,   hp: 9,   xp: 1 },
+  fastMini:  { texture: 'drone-mini',      size: 54,   ...fastStats },
 } as const;
 export type DroneKind = keyof typeof types;
-const COMMANDER_RAGE_HP = 100;
+const COMMANDER_RAGE_HP = types.commander.hp - 400;
+export const QUEEN_RAGE_HP = types.queen.hp / 2;
 const COMMANDER_RAGE_SPEED = 1.2;
 const SPACING = 2;
 const MAX_STEP_SECONDS = 1 / 120;
@@ -32,7 +35,16 @@ export type Drone = {
 };
 
 export function preloadDrones(scene: Phaser.Scene): void {
-  for (const { texture } of Object.values(types)) scene.load.image(texture, `./images/${texture}.png`);
+  const textures = new Set(Object.values(types).map(type => type.texture));
+  for (const texture of textures) scene.load.image(texture, `./images/${texture}.png`);
+}
+
+function isFast(kind: DroneKind): boolean {
+  return kind === 'fast' || kind === 'fastMini';
+}
+
+export function isReinforcement(drone: Drone): boolean {
+  return drone.kind === 'mini' || drone.kind === 'fastMini';
 }
 
 export function isBoss(drone: Drone): boolean {
@@ -59,10 +71,11 @@ export function addDrone(
   const inset = Math.max(24, radius);
   const view = scene.add.image(Phaser.Math.Clamp(x, inset, WORLD_WIDTH - inset),
     Phaser.Math.Clamp(y, inset, WORLD_HEIGHT - inset), texture).setDisplaySize(size, size);
+  if (kind === 'fastMini') view.setTint(0xcc8fcd);
   const baseSpeed = GAME_BALANCE.droneBaseSpeed + Math.min(100, survivedMs / 1000);
   const drone = {
     view, kind, speed: baseSpeed * speed, health: hp, radius, mass,
-    spacingRadius: radius + (kind === 'fast' ? 0 : SPACING), xpReward: xp,
+    spacingRadius: radius + (isFast(kind) ? 0 : SPACING), xpReward: xp,
   };
   drones.push(drone);
   return drone;
@@ -160,8 +173,8 @@ function separatePair(
   b.view.y -= ny * moveB;
 
   if (dt > 0 && a.kind !== b.kind) {
-    if (a.kind === 'fast') slide(a, player, nx, ny, push, dt);
-    if (b.kind === 'fast') slide(b, player, -nx, -ny, push, dt);
+    if (isFast(a.kind)) slide(a, player, nx, ny, push, dt);
+    if (isFast(b.kind)) slide(b, player, -nx, -ny, push, dt);
   }
 }
 

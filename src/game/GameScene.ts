@@ -5,7 +5,7 @@ import { Buffs, buffInfo, type BuffType } from './buffs/buffs';
 import { BuffEffects } from './buffs/buffEffects';
 import { BONUS_LIMIT, bonuses, RunBonuses, type BonusId } from './buffs/runBonuses';
 import { HitEffects, type DroneHit } from './hitEffects';
-import { damageDrone, isBoss, moveDrones, preloadDrones, spawnDrone, type Drone } from './enemies/drones';
+import { damageDrone, isBoss, isReinforcement, moveDrones, preloadDrones, spawnDrone, type Drone } from './enemies/drones';
 import { Bosses } from './enemies/bosses';
 import { TouchControls } from './input/touchControls';
 import { Bomb, BOMB_MAX_LEVEL } from './weapons/bomb';
@@ -150,6 +150,7 @@ export class GameScene extends Phaser.Scene {
   preload(): void {
     this.load.image('santa', './images/santa.png');
     preloadDrones(this);
+    this.load.svg('chest', './images/chest.svg');
     this.load.image('snowflake', './images/snowflake.png');
     this.load.image('bomb', './images/bomb.png');
     this.load.image('coins', './images/coins.png');
@@ -256,6 +257,10 @@ export class GameScene extends Phaser.Scene {
     this.health = collected.health;
     if (collected.rapidStarted) this.shortenFireTimers();
     if (collected.magnetCollected) this.collectAllCoins();
+    if (!this.upgradeOpen) {
+      const upgrades = this.bosses.collectChest(this.player);
+      if (upgrades) this.openChest(upgrades);
+    }
     if (!this.upgradeOpen) this.checkPlayerHits();
     if (this.gameOver) return;
     if (!this.upgradeOpen) this.collectCoins();
@@ -279,7 +284,7 @@ export class GameScene extends Phaser.Scene {
     // Боссы и их подкрепление не занимают места в обычной волне.
     let free = Math.round(MAX_WAVE_DRONES * rate);
     for (const drone of this.drones) {
-      if (!isBoss(drone) && drone.kind !== 'mini') free--;
+      if (!isBoss(drone) && !isReinforcement(drone)) free--;
     }
     // Если поле заполнено, особые дроны ждут первого свободного места.
     if (this.heavyDroneSpawnTimer <= 0 && free > 0) {
@@ -634,8 +639,9 @@ export class GameScene extends Phaser.Scene {
     if (!destroyed) return false;
     drone.view.destroy();
     this.drones.splice(index, 1);
-    this.coins.drop(x, y, drone.xpReward);
     this.score++;
+    if (isBoss(drone)) this.gainExperience(drone.xpReward);
+    else this.coins.drop(x, y, drone.xpReward);
     return true;
   };
 
@@ -666,14 +672,64 @@ export class GameScene extends Phaser.Scene {
     this.refreshHud();
   }
 
-  private showUpgradeMenu(): void {
+  private availableUpgrades(): Choice[] {
     const available: Choice[] = [];
     if (this.giftLauncher.canUpgrade) available.push('gift');
     if (this.snowflake.canUpgrade) available.push('snowflake');
     if (this.bomb.canUpgrade) available.push('bomb');
     available.push(...this.runBonuses.available());
-    const owned = new Set<Choice>([...this.equippedWeapons, ...this.runBonuses.levels.keys()]);
-    this.upgradeChoices = drawChoices(this.level, available, owned);
+    return available;
+  }
+
+  private ownedUpgrades(): Set<Choice> {
+    return new Set<Choice>([...this.equippedWeapons, ...this.runBonuses.levels.keys()]);
+  }
+
+  private openChest(count: number): void {
+    this.upgradeOpen = true;
+    this.refreshPauseButton();
+    const title = count === 1 ? 'Сундук Командира' : 'Сундук матки';
+    const panel = this.showMenu(title, 'Награды получены', 'Продолжить', () => {
+      this.upgradeOpen = false;
+      this.removeOverlay();
+      this.processLevelUps();
+    });
+    panel.classList.add('chest-panel');
+    const list = document.createElement('div');
+    list.className = 'chest-loot';
+    const awarded = new Set<Choice>();
+    for (let i = 0; i < count; i++) {
+      // Пересчитываем после каждого приза, чтобы не превысить максимальный уровень.
+      const available = this.availableUpgrades();
+      const owned = this.ownedUpgrades();
+      const equipped = available.filter(id => owned.has(id));
+      const pool = equipped.length ? equipped : available;
+      const distinct = pool.filter(id => !awarded.has(id));
+      const row = document.createElement('div');
+      if (pool.length) {
+        const id = Phaser.Utils.Array.GetRandom(distinct.length ? distinct : pool);
+        const { name, image } = itemIcon(id);
+        const [rank, limit, effect] = this.choiceDetails(id);
+        this.applyUpgrade(id);
+        awarded.add(id);
+        row.innerHTML = `<img alt="" src="./images/${image}">
+          <span><strong>${name}</strong><small>${effect}</small></span><b>${rank + 1}/${limit}</b>`;
+      } else {
+        this.progress.earn(REWARD_COINS);
+        this.totalCoins += REWARD_COINS;
+        row.innerHTML = `<i class="coin"></i><strong>+${REWARD_COINS} монет</strong>`;
+      }
+      list.append(row);
+    }
+    const button = panel.querySelector('button')!;
+    panel.insertBefore(list, button);
+    button.focus({ preventScroll: true });
+    this.renderSlots();
+    this.refreshHud();
+  }
+
+  private showUpgradeMenu(): void {
+    this.upgradeChoices = drawChoices(this.level, this.availableUpgrades(), this.ownedUpgrades());
     this.upgradeOpen = true;
     if (!this.upgradeChoices.length) {
       this.showRewardMenu();
@@ -800,6 +856,15 @@ export class GameScene extends Phaser.Scene {
     }
     const choice = this.upgradeChoices[index];
     if (!choice) return;
+    this.applyUpgrade(choice);
+    this.renderSlots();
+    this.upgradeOpen = false;
+    this.upgradeChoices = [];
+    this.removeOverlay();
+    this.processLevelUps();
+  }
+
+  private applyUpgrade(choice: Choice): void {
     if (choice === 'gift' || choice === 'snowflake' || choice === 'bomb') {
       const weapon = choice === 'gift' ? this.giftLauncher : choice === 'snowflake' ? this.snowflake : this.bomb;
       weapon.upgrade(this.fireRate());
@@ -811,11 +876,6 @@ export class GameScene extends Phaser.Scene {
       this.health += this.stats.maxHealth - oldMax;
       if (choice === 'fireRate') this.shortenFireTimers();
     }
-    this.renderSlots();
-    this.upgradeOpen = false;
-    this.upgradeChoices = [];
-    this.removeOverlay();
-    this.processLevelUps();
   }
 
   private endGame(): void {
