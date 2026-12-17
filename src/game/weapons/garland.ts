@@ -2,9 +2,9 @@ import type Phaser from 'phaser';
 import { closestDrone, type Drone } from '../enemies/drones';
 import type { DroneHit } from '../hitEffects';
 import { BOMB_BASE_RADIUS } from './bomb';
-import { GIFT_LAUNCHER_BASE_DELAY_MS } from './giftLauncher';
 
 const DAMAGE = 5;
+const GARLAND_BASE_DELAY_MS = 1100 / 0.9;
 const FIRST_RANGE = 350;
 const JUMP_RANGE = 1.8 * BOMB_BASE_RADIUS;
 const FLASH_MS = 150;
@@ -58,7 +58,7 @@ export class Garland {
   }
 
   private delayMs(fireRate: number): number {
-    return GIFT_LAUNCHER_BASE_DELAY_MS / (1 + this.ratePercent / 100) / fireRate;
+    return GARLAND_BASE_DELAY_MS / (1 + this.ratePercent / 100) / fireRate;
   }
 
   shortenFireTimer(fireRate: number): void {
