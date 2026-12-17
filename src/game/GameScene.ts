@@ -36,6 +36,9 @@ const FAST_DRONE_FULL_RATE_MS = 180_000;
 const HEAVY_DRONE_START_MS = 90_000;
 const HEAVY_DRONE_RUSH_MS = 160_000;
 const HEAVY_DRONE_SECOND_RUSH_MS = 420_000;
+const HEAVY_FINAL_RUSH_MS = 570_000;
+const HEAVY_AFTER_QUEEN_MS = 40_000;
+const HEAVY_FINAL_RATE = 3;
 const HEAVY_DRONE_MIN_INTERVAL_MS = 10_000;
 const HEAVY_DRONE_MAX_INTERVAL_MS = 18_000;
 const SANTA_SPRITE_WIDTH = 96;
@@ -44,6 +47,13 @@ const REWARD_COINS = 20;
 const SKY_TILE_SIZE = 600;
 type Choice = WeaponId | BonusId;
 const CHOICE_LIMIT = 3;
+
+// В 2:40 темп ×2, в 7:00 ×4. Учитываем только часть кадра после каждого порога.
+function heavySpawnTime(elapsedMs: number, step: number): number {
+  const rush = Phaser.Math.Clamp(elapsedMs - HEAVY_DRONE_RUSH_MS, 0, step);
+  const secondRush = Phaser.Math.Clamp(elapsedMs - HEAVY_DRONE_SECOND_RUSH_MS, 0, step);
+  return step + rush + 2 * secondRush;
+}
 
 function fastDroneIntervalMs(elapsedMs: number): number {
   if (elapsedMs < FAST_DRONE_MID_MS) return Phaser.Math.Between(7_000, 12_000);
@@ -301,10 +311,11 @@ export class GameScene extends Phaser.Scene {
     const rate = boosted ? AFTER_COMMANDER_RATE : 1;
     this.spawnTimer -= step * rate;
     this.fastDroneSpawnTimer -= step * rate;
-    // Учитываем только часть кадра после каждого порога. В 2:40 темп ×2, в 7:00 ×4.
-    const rush = Phaser.Math.Clamp(this.survivedMs - HEAVY_DRONE_RUSH_MS, 0, step);
-    const secondRush = Phaser.Math.Clamp(this.survivedMs - HEAVY_DRONE_SECOND_RUSH_MS, 0, step);
-    this.heavyDroneSpawnTimer -= (step + rush + 2 * secondRush) * (boosted ? AFTER_COMMANDER_HEAVY_RATE : 1);
+    const finalRushAt = Math.min(HEAVY_FINAL_RUSH_MS, this.bosses.queenDefeatedAt + HEAVY_AFTER_QUEEN_MS);
+    const finalStep = Phaser.Math.Clamp(this.survivedMs - finalRushAt, 0, step);
+    const heavyStep = heavySpawnTime(this.survivedMs, step)
+      + (HEAVY_FINAL_RATE - 1) * heavySpawnTime(this.survivedMs, finalStep);
+    this.heavyDroneSpawnTimer -= heavyStep * (boosted ? AFTER_COMMANDER_HEAVY_RATE : 1);
     if (this.spawnTimer > 0 && this.fastDroneSpawnTimer > 0 && this.heavyDroneSpawnTimer > 0) return;
 
     // Боссы и их подкрепление не занимают места в обычной волне.

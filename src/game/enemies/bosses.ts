@@ -19,6 +19,7 @@ export class Bosses {
   private readonly chests: { view: Phaser.GameObjects.Image; upgrades: number }[] = [];
   private readonly bars = new Map<Drone, { row: HTMLElement; bar: HTMLProgressElement; value: HTMLElement }>();
   commanderDefeated = false;
+  queenDefeatedAt = Infinity;
 
   constructor(private readonly hud: HTMLElement) {
     hud.replaceChildren();
@@ -59,6 +60,7 @@ export class Bosses {
       this.queenAt = now + QUEEN_DELAY_MS;
     } else {
       this.queen = undefined;
+      this.queenDefeatedAt = now;
     }
   }
 

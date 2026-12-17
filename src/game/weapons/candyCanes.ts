@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { Drone } from '../enemies/drones';
 import type { DroneHit } from '../hitEffects';
 
-const DAMAGE = 3.5;
+const BASE_DAMAGE = 3.5;
 const ORBIT_RADIUS = 105;
 const ORBIT_MS = 3000 / 1.1;
 const SIZE = 32;
@@ -13,16 +13,16 @@ const WARNING_MS = 1000;
 const FULL_TURN = 2 * Math.PI;
 
 const upgrades = [
-  `Вращаются ${ACTIVE_MS / 1000} с · перезарядка ${RECHARGE_MS / 1000} с · урон ${DAMAGE.toLocaleString('ru-RU')}`,
+  `Вращаются ${ACTIVE_MS / 1000} с · перезарядка ${RECHARGE_MS / 1000} с · урон ${BASE_DAMAGE.toLocaleString('ru-RU')}`,
   '+1 леденец',
   '+10% к скорости вращения',
   '+1 леденец · +1 с к длительности',
   '+10% к скорости вращения',
-  '+1 леденец',
+  '+1 леденец · +0,5 к урону',
   '+15% к размеру леденцов',
   '−1 с перезарядки',
   '+1 с к длительности',
-  '+10% к размеру леденцов · −1 с перезарядки',
+  '+10% к размеру · −1 с перезарядки · +1 к урону',
 ];
 export const CANDY_MAX_LEVEL = upgrades.length;
 
@@ -101,6 +101,7 @@ export class CandyCanes {
   }
 
   private checkHits(drones: Drone[], onHit: DroneHit): void {
+    const damage = BASE_DAMAGE + (this.level >= 6 ? 0.5 : 0) + (this.level >= 10 ? 1 : 0);
     for (const { view, touching } of this.canes) {
       const { x, y } = view;
       const radius = view.displayWidth / 2;
@@ -112,7 +113,7 @@ export class CandyCanes {
         if (dx * dx + dy * dy > reach * reach) {
           if (touching.size) touching.delete(drone);
         } else if (!touching.has(drone)) {
-          if (!onHit(j, DAMAGE, 'candy')) touching.add(drone);
+          if (!onHit(j, damage, 'candy')) touching.add(drone);
         }
       }
     }
