@@ -4,7 +4,7 @@ import { closestDrone, type Drone } from '../enemies/drones';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
 export const BOMB_BASE_DAMAGE = 5;
-const BOMB_BASE_RADIUS = 80;
+export const BOMB_BASE_RADIUS = 80;
 const BOMB_BASE_SPEED = 280;
 const BOMB_BASE_DELAY_MS = 2200;
 const BOMB_SIZE = 32;

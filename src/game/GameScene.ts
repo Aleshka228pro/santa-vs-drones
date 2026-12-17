@@ -10,6 +10,7 @@ import { Bosses } from './enemies/bosses';
 import { TouchControls } from './input/touchControls';
 import { Bomb, BOMB_BASE_DAMAGE, BOMB_MAX_LEVEL, BOMB_RADIUS_PERCENT } from './weapons/bomb';
 import { CandyCanes, CANDY_MAX_LEVEL } from './weapons/candyCanes';
+import { Garland, GARLAND_MAX_LEVEL } from './weapons/garland';
 import { GiftLauncher, GIFT_LAUNCHER_MAX_LEVEL, GIFT_LAUNCHER_RICOCHET_LEVEL, GIFT_RATE_PERCENT, preloadGifts } from './weapons/giftLauncher';
 import { Snowflake, snowflakeDamage, SNOWFLAKE_MAX_LEVEL } from './weapons/snowflake';
 import { MainMenu } from './MainMenu';
@@ -75,6 +76,7 @@ const weaponIcons = {
   snowflake: { name: 'Снежинка', image: 'snowflake.png' },
   bomb: { name: 'Бомба', image: 'bomb.png' },
   candy: { name: 'Леденцы', image: 'candy.png' },
+  garland: { name: 'Гирлянда', image: 'garland.svg' },
 };
 
 function isWeapon(id: Choice): id is WeaponId {
@@ -133,6 +135,7 @@ export class GameScene extends Phaser.Scene {
   private snowflake = new Snowflake();
   private bomb = new Bomb();
   private candy = new CandyCanes();
+  private garland = new Garland();
   private equippedWeapons: WeaponId[] = ['gift'];
   private movementDirection = { x: 1, y: 0 };
   private buffs = new Buffs();
@@ -141,7 +144,7 @@ export class GameScene extends Phaser.Scene {
   private score = 0;
   private bestScore = 0;
   private totalCoins = 0;
-  private damageDealt: Record<WeaponId, number> = { gift: 0, snowflake: 0, bomb: 0, candy: 0 };
+  private damageDealt: Record<WeaponId, number> = { gift: 0, snowflake: 0, bomb: 0, candy: 0, garland: 0 };
   private damageTaken = 0;
   private regenMs = 0;
   private level = 1;
@@ -184,7 +187,7 @@ export class GameScene extends Phaser.Scene {
     this.score = 0;
     this.bestScore = Math.max(this.bestScore, this.readBestScore());
     this.totalCoins = 0;
-    this.damageDealt = { gift: 0, snowflake: 0, bomb: 0, candy: 0 };
+    this.damageDealt = { gift: 0, snowflake: 0, bomb: 0, candy: 0, garland: 0 };
     this.damageTaken = 0;
     this.regenMs = 0;
     this.level = 1;
@@ -273,6 +276,7 @@ export class GameScene extends Phaser.Scene {
     this.snowflake.checkHits(this.drones, this.hitDrone);
     this.bomb.update(this, step, this.drones, this.hitDrone);
     this.candy.update(this, step, this.player, this.drones, rate, this.hitDrone);
+    this.garland.update(this, step, this.player, this.drones, rate, this.hitDrone);
     const collected = this.buffs.collect(this.survivedMs, this.player, this.health, this.stats.maxHealth);
     this.health = collected.health;
     if (collected.rapidStarted) this.shortenFireTimers();
@@ -551,6 +555,7 @@ export class GameScene extends Phaser.Scene {
     this.giftLauncher.shortenFireTimer(rate);
     this.snowflake.shortenFireTimer(rate);
     this.bomb.shortenFireTimer(rate);
+    this.garland.shortenFireTimer(rate);
   }
 
   private fireRate(): number {
@@ -566,6 +571,7 @@ export class GameScene extends Phaser.Scene {
     this.snowflake = new Snowflake();
     this.bomb = new Bomb();
     this.candy = new CandyCanes();
+    this.garland = new Garland();
     this.renderSlots();
     this.refreshHud();
     this.started = true;
@@ -731,6 +737,7 @@ export class GameScene extends Phaser.Scene {
     if (this.snowflake.canUpgrade) available.push('snowflake');
     if (this.bomb.canUpgrade) available.push('bomb');
     if (this.candy.canUpgrade) available.push('candy');
+    if (this.garland.canUpgrade) available.push('garland');
     available.push(...this.runBonuses.available());
     return available;
   }
@@ -863,6 +870,7 @@ export class GameScene extends Phaser.Scene {
     if (id === 'snowflake') return [this.snowflake.level, SNOWFLAKE_MAX_LEVEL, this.snowflakeUpgradeLabel()];
     if (id === 'bomb') return [this.bomb.level, BOMB_MAX_LEVEL, this.bombUpgradeLabel()];
     if (id === 'candy') return [this.candy.level, CANDY_MAX_LEVEL, this.candy.upgradeLabel];
+    if (id === 'garland') return [this.garland.level, GARLAND_MAX_LEVEL, this.garland.upgradeLabel];
     const { step, effect } = bonuses[id];
     const unit = id === 'armor' || id === 'health' ? '' : '%';
     return [this.runBonuses.levels.get(id) ?? 0, BONUS_LIMIT, `+${step.toLocaleString('ru-RU')}${unit} ${effect}`];

@@ -431,6 +431,7 @@ canvas { display: block; touch-action: none; }
 .snowflake .damage-track div { background: #77edff; }
 .bomb .damage-track div { background: #ff9945; }
 .candy .damage-track div { background: #ff8595; }
+.garland .damage-track div { background: #54ffb1; }
 .run-wallet { display: flex; justify-content: center; align-items: center; gap: 7px; margin: 18px 0; color: #ffda73; }
 .menu-panel.result-panel button { font-size: 16px; padding: 13px 15px; }
 .result-panel button + button { display: inline-block; margin: 0 0 0 10px; }
@@ -438,8 +439,9 @@ canvas { display: block; touch-action: none; }
   .menu-panel.result-panel { padding: 10px 14px; }
   .result-panel h2 { font-size: 22px; }
   .result-panel p { margin-bottom: 6px; font-size: 12px; }
-  .run-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 20px; }
+  .run-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 20px; }
   .run-totals, .run-results h3, .run-wallet { grid-column: 1 / -1; margin: 0; }
+  .run-results .run-wallet { grid-column: auto; }
   .run-totals { padding: 6px; font-size: 12px; }
   .run-totals strong { font-size: 17px; margin-top: 2px; }
   .run-results h3 { font-size: 14px; }

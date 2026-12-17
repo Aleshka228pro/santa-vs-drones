@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <defs>
+    <linearGradient id="gold" x2="0.3" y2="1">
+      <stop stop-color="#fff98e"/><stop offset="0.5" stop-color="#ffdc21"/><stop offset="1" stop-color="#ff9200"/>
+    </linearGradient>
+    <g id="lamp" stroke="#1b1732" stroke-width="4" stroke-linejoin="round">
+      <rect x="-7" y="-7" width="14" height="12" rx="3" fill="#318678"/>
+      <path d="M-7 2 Q-15 17 0 25 Q15 17 7 2Z" fill="currentColor"/>
+      <path d="M-4 8v4" stroke="white" stroke-width="3.5" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <path d="M46 5H76L53 40H74L29 90 40 56H21Z" stroke="#25152a" stroke-width="6" stroke-linejoin="round" fill="url(#gold)"/>
+  <path d="M49 12H64M45 19 34 41" fill="none" stroke="#fffacc" stroke-width="5" stroke-linecap="round"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M10 26Q36 71 87 28" stroke="#17142c" stroke-width="11"/>
++    <path d="M10 26Q36 71 87 28" stroke="#45d9aa" stroke-width="4"/>
+  </g>
+  <use href="#lamp" transform="translate(21 42) rotate(20)" color="#ff3954"/>
+  <use href="#lamp" transform="translate(50 53) rotate(-7)" color="#4cff92"/>
+  <use href="#lamp" transform="translate(76 41) rotate(-21)" color="#39cfff"/>
+</svg>

@@ -1,8 +1,11 @@
 import type Phaser from 'phaser';
 
-const colors = { gift: 0xffd25c, snowflake: 0x77edff, bomb: 0xff9945, candy: 0xff8595, hurt: 0xff5366, shield: 0x82eaff };
+const colors = {
+  gift: 0xffd25c, snowflake: 0x77edff, bomb: 0xff9945, candy: 0xff8595, garland: 0x54ffb1,
+  hurt: 0xff5366, shield: 0x82eaff,
+};
 type HitKind = keyof typeof colors;
-export type WeaponId = 'gift' | 'snowflake' | 'bomb' | 'candy';
+export type WeaponId = 'gift' | 'snowflake' | 'bomb' | 'candy' | 'garland';
 export type DroneHit = (index: number, damage: number, weapon: WeaponId) => boolean;
 
 type Burst = {
