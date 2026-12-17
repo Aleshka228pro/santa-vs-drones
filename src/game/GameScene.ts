@@ -9,7 +9,7 @@ import { damageDrone, isBoss, isReinforcement, moveDrones, preloadDrones, spawnD
 import { Bosses } from './enemies/bosses';
 import { TouchControls } from './input/touchControls';
 import { Bomb, BOMB_MAX_LEVEL } from './weapons/bomb';
-import { GiftLauncher, GIFT_LAUNCHER_MAX_LEVEL, GIFT_LAUNCHER_RICOCHET_LEVEL, preloadGifts } from './weapons/giftLauncher';
+import { GiftLauncher, GIFT_LAUNCHER_MAX_LEVEL, GIFT_LAUNCHER_RICOCHET_LEVEL, GIFT_RATE_PERCENT, preloadGifts } from './weapons/giftLauncher';
 import { Snowflake, SNOWFLAKE_MAX_LEVEL } from './weapons/snowflake';
 import { MainMenu } from './MainMenu';
 import { Progress } from './progress';
@@ -33,6 +33,7 @@ const FAST_DRONE_MIN_INTERVAL_MS = 3_000;
 const FAST_DRONE_MAX_INTERVAL_MS = 8_000;
 const HEAVY_DRONE_START_MS = 90_000;
 const HEAVY_DRONE_RUSH_MS = 160_000;
+const HEAVY_DRONE_SECOND_RUSH_MS = 420_000;
 const HEAVY_DRONE_MIN_INTERVAL_MS = 10_000;
 const HEAVY_DRONE_MAX_INTERVAL_MS = 18_000;
 const SANTA_SPRITE_WIDTH = 96;
@@ -142,6 +143,7 @@ export class GameScene extends Phaser.Scene {
   private initialWavePending = true;
   private upgradeChoices: Choice[] = [];
   private reward?: BuffType;
+  private autoCoins = false;
 
   constructor() {
     super('GameScene');
@@ -162,6 +164,7 @@ export class GameScene extends Phaser.Scene {
     this.runBonuses = new RunBonuses();
     this.lastHud = undefined;
     this.reward = undefined;
+    this.autoCoins = false;
     this.score = 0;
     this.bestScore = Math.max(this.bestScore, this.readBestScore());
     this.totalCoins = 0;
@@ -277,8 +280,10 @@ export class GameScene extends Phaser.Scene {
     const rate = boosted ? AFTER_COMMANDER_RATE : 1;
     this.spawnTimer -= step * rate;
     this.fastDroneSpawnTimer -= step * rate;
+    // Учитываем только часть кадра после каждого порога. В 2:40 темп ×2, в 7:00 ×4.
     const rush = Phaser.Math.Clamp(this.survivedMs - HEAVY_DRONE_RUSH_MS, 0, step);
-    this.heavyDroneSpawnTimer -= (step + rush) * (boosted ? AFTER_COMMANDER_HEAVY_RATE : 1);
+    const secondRush = Phaser.Math.Clamp(this.survivedMs - HEAVY_DRONE_SECOND_RUSH_MS, 0, step);
+    this.heavyDroneSpawnTimer -= (step + rush + 2 * secondRush) * (boosted ? AFTER_COMMANDER_HEAVY_RATE : 1);
     if (this.spawnTimer > 0 && this.fastDroneSpawnTimer > 0 && this.heavyDroneSpawnTimer > 0) return;
 
     // Боссы и их подкрепление не занимают места в обычной волне.
@@ -537,8 +542,18 @@ export class GameScene extends Phaser.Scene {
     this.time.paused = this.paused;
     this.refreshPauseButton();
     if (this.paused) {
-      this.showMenu('Пауза', 'Нажми P, чтобы продолжить. Если завершишь забег, монеты сохранятся.', 'Продолжить', () => this.togglePause(),
+      const panel = this.showMenu('Пауза', 'Нажми P, чтобы продолжить. Если завершишь забег, монеты сохранятся.', 'Продолжить', () => this.togglePause(),
         [{ label: 'Завершить забег', action: () => this.endGame() }]);
+      if (!this.availableUpgrades().length) {
+        const label = document.createElement('label');
+        label.className = 'auto-coins';
+        const toggle = document.createElement('input');
+        toggle.type = 'checkbox';
+        toggle.checked = this.autoCoins;
+        toggle.onchange = () => { this.autoCoins = toggle.checked; };
+        label.append(toggle, `Автоматически брать ${REWARD_COINS} монет за уровень`);
+        panel.insertBefore(label, panel.querySelector('button'));
+      }
     } else {
       this.removeOverlay();
     }
@@ -600,7 +615,7 @@ export class GameScene extends Phaser.Scene {
     this.regenMs += step;
     if (this.regenMs >= 1000) {
       this.regenMs -= 1000;
-      const restored = Math.round((this.health + this.stats.regen) * 10) / 10;
+      const restored = Math.round((this.health + this.stats.regen) * 100) / 100;
       this.health = Math.min(this.stats.maxHealth, restored);
     }
   }
@@ -656,10 +671,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   private gainExperience(xpReward: number): void {
-    this.progress.earn(xpReward);
-    this.totalCoins += xpReward;
+    this.earnCoins(xpReward);
     this.xp += xpReward;
     this.processLevelUps();
+  }
+
+  private earnCoins(amount: number): void {
+    this.progress.earn(amount);
+    this.totalCoins += amount;
   }
 
   private processLevelUps(): void {
@@ -715,8 +734,7 @@ export class GameScene extends Phaser.Scene {
         row.innerHTML = `<img alt="" src="./images/${image}">
           <span><strong>${name}</strong><small>${effect}</small></span><b>${rank + 1}/${limit}</b>`;
       } else {
-        this.progress.earn(REWARD_COINS);
-        this.totalCoins += REWARD_COINS;
+        this.earnCoins(REWARD_COINS);
         row.innerHTML = `<i class="coin"></i><strong>+${REWARD_COINS} монет</strong>`;
       }
       list.append(row);
@@ -730,6 +748,10 @@ export class GameScene extends Phaser.Scene {
 
   private showUpgradeMenu(): void {
     this.upgradeChoices = drawChoices(this.level, this.availableUpgrades(), this.ownedUpgrades());
+    if (!this.upgradeChoices.length && this.autoCoins) {
+      this.earnCoins(REWARD_COINS);
+      return;
+    }
     this.upgradeOpen = true;
     if (!this.upgradeChoices.length) {
       this.showRewardMenu();
@@ -770,6 +792,10 @@ export class GameScene extends Phaser.Scene {
       <button data-choice="coins">
         <span class="reward-icon"><i class="coin"></i></span>
         <span><strong>+${REWARD_COINS} монет</strong><small>Сразу в кошелёк без опыта</small></span><kbd>2</kbd>
+      </button>
+      <button data-choice="auto-coins">
+        <span class="reward-icon"><i class="coin"></i></span>
+        <span><strong>Всегда брать монеты</strong><small>+${REWARD_COINS} сейчас и за каждый новый уровень. Отключается в паузе.</small></span><kbd>3</kbd>
       </button>`;
     list.querySelectorAll('button').forEach((button, index) => {
       button.onclick = () => this.chooseUpgrade(index);
@@ -778,14 +804,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   private takeReward(index: number): void {
-    if (!this.reward || (index !== 0 && index !== 1)) return;
+    if (!this.reward || index < 0 || index > 2) return;
     const reward = this.reward;
     this.reward = undefined;
     this.upgradeOpen = false;
     this.removeOverlay();
-    if (index === 1) {
-      this.progress.earn(REWARD_COINS);
-      this.totalCoins += REWARD_COINS;
+    if (index === 1 || index === 2) {
+      this.autoCoins = index === 2;
+      this.earnCoins(REWARD_COINS);
     } else {
       this.health = this.buffs.activate(reward, this.survivedMs, this.health, this.stats.maxHealth);
       if (reward === 'rapid') this.shortenFireTimers();
@@ -811,7 +837,7 @@ export class GameScene extends Phaser.Scene {
     const nextLevel = this.giftLauncher.level + 1;
     const ricochetBonus = nextLevel === GIFT_LAUNCHER_RICOCHET_LEVEL || nextLevel === GIFT_LAUNCHER_MAX_LEVEL ?
       ', +1 рикошет' : '';
-    return `Скорострельность +7%${ricochetBonus}`;
+    return `Скорострельность +${GIFT_RATE_PERCENT}%${ricochetBonus}`;
   }
 
   private snowflakeUpgradeLabel(): string {

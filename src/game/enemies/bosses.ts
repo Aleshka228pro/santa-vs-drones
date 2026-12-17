@@ -3,9 +3,7 @@ import { addDrone, QUEEN_RAGE_HP, spawnDrone, type Drone } from './drones';
 import { PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
 const COMMANDER_START_MS = 180_000;
-const QUEEN_DEADLINE_MS = 360_000;
-const QUEEN_DELAY_MIN_MS = 40_000;
-const QUEEN_DELAY_MAX_MS = 60_000;
+const QUEEN_DELAY_MS = 60_000;
 const RELEASE_INTERVAL_MS = 5_000;
 const RELEASE_COUNT = 4;
 const MAX_RELEASES = 4;
@@ -15,7 +13,7 @@ const CHEST_REACH = PLAYER_RADIUS + 22;
 
 export class Bosses {
   private commanderSpawned = false;
-  private queenAt = QUEEN_DEADLINE_MS;
+  private queenAt = Infinity;
   private queen?: Drone;
   private releaseAt = Infinity;
   private readonly chests: { view: Phaser.GameObjects.Image; upgrades: number }[] = [];
@@ -58,10 +56,7 @@ export class Bosses {
     this.chests.push({ view, upgrades: drone.kind === 'commander' ? 1 : 2 });
     if (drone.kind === 'commander') {
       this.commanderDefeated = true;
-      // Если матка уже вышла по таймеру, повторно её не вызываем.
-      if (this.queenAt !== Infinity) {
-        this.queenAt = Math.min(this.queenAt, now + Phaser.Math.Between(QUEEN_DELAY_MIN_MS, QUEEN_DELAY_MAX_MS));
-      }
+      this.queenAt = now + QUEEN_DELAY_MS;
     } else {
       this.queen = undefined;
     }
