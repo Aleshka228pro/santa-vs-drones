@@ -4,7 +4,7 @@ import type { DroneHit } from '../hitEffects';
 
 const DAMAGE = 3;
 const ORBIT_RADIUS = 90;
-const ORBIT_MS = 3000;
+const ORBIT_MS = 3000 / 1.1;
 const SIZE = 32;
 const ACTIVE_MS = 7000;
 const RECHARGE_MS = 5000;
@@ -16,11 +16,11 @@ const upgrades = [
   `Вращаются ${ACTIVE_MS / 1000} с · перезарядка ${RECHARGE_MS / 1000} с · урон ${DAMAGE}`,
   '+1 леденец',
   '+10% к скорости вращения',
-  '+1 с к длительности',
+  '+1 леденец · +1 с к длительности',
   '+1 леденец',
   '+15% к размеру леденцов',
   '+10% к скорости вращения',
-  '−0,5 с перезарядки',
+  '−1 с перезарядки',
   '+1 с к длительности',
   '+1 леденец',
 ];
@@ -50,7 +50,7 @@ export class CandyCanes {
     drones: Drone[], fireRate: number, onHit: DroneHit): void {
     if (!this.level) return;
     const duration = ACTIVE_MS + 1000 * (Number(this.level >= 4) + Number(this.level >= 9));
-    const delay = RECHARGE_MS - (this.level >= 8 ? 500 : 0);
+    const delay = RECHARGE_MS - (this.level >= 8 ? 1000 : 0);
     const rechargeMs = Math.max(MIN_RECHARGE_MS, delay / fireRate);
 
     // Ускорение меняет только скорость заполнения оставшейся части перезарядки.
@@ -80,7 +80,7 @@ export class CandyCanes {
   }
 
   private rotate(scene: Phaser.Scene, step: number, player: Phaser.GameObjects.Image, left: number): void {
-    const count = 1 + Number(this.level >= 2) + Number(this.level >= 5) + Number(this.level >= 10);
+    const count = 1 + Number(this.level >= 2) + Number(this.level >= 4) + Number(this.level >= 5) + Number(this.level >= 10);
     const size = SIZE * (this.level >= 6 ? 1.15 : 1);
     const speed = 1 + 0.1 * (Number(this.level >= 3) + Number(this.level >= 7));
     this.angle = (this.angle + FULL_TURN * speed * step / ORBIT_MS) % FULL_TURN;
