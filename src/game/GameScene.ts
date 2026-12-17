@@ -5,7 +5,8 @@ import { Buffs, buffInfo, type BuffType } from './buffs/buffs';
 import { BuffEffects } from './buffs/buffEffects';
 import { BONUS_LIMIT, bonuses, RunBonuses, type BonusId } from './buffs/runBonuses';
 import { HitEffects, type DroneHit } from './hitEffects';
-import { damageDrone, moveDrones, spawnDrone, type Drone } from './enemies/drones';
+import { damageDrone, isBoss, moveDrones, preloadDrones, spawnDrone, type Drone } from './enemies/drones';
+import { Bosses } from './enemies/bosses';
 import { TouchControls } from './input/touchControls';
 import { Bomb, BOMB_MAX_LEVEL } from './weapons/bomb';
 import { GiftLauncher, GIFT_LAUNCHER_MAX_LEVEL, GIFT_LAUNCHER_RICOCHET_LEVEL, preloadGifts } from './weapons/giftLauncher';
@@ -21,6 +22,9 @@ const KILL_POINTS = 10;
 const TIME_POINTS_PER_SECOND = 1;
 const BEST_SCORE_STORAGE_KEY = 'santa-vs-drones-best-score';
 const INITIAL_DRONES = 4;
+const MAX_WAVE_DRONES = 70;
+const AFTER_COMMANDER_RATE = 1.2;
+const AFTER_COMMANDER_HEAVY_RATE = 2;
 const MIN_SPAWN_INTERVAL_MS = 450;
 const SPAWN_ACCELERATION = 220;
 const EXTRA_DRONE_AFTER_MS = 75_000;
@@ -109,6 +113,7 @@ export class GameScene extends Phaser.Scene {
   private xpTrack!: HTMLElement;
   private overlay?: HTMLElement;
   private drones: Drone[] = [];
+  private bosses!: Bosses;
   private giftLauncher = new GiftLauncher();
   private snowflake = new Snowflake();
   private bomb = new Bomb();
@@ -144,9 +149,7 @@ export class GameScene extends Phaser.Scene {
 
   preload(): void {
     this.load.image('santa', './images/santa.png');
-    this.load.image('drone', './images/drone.png');
-    this.load.image('drone-fast', './images/drone-fast.png');
-    this.load.image('drone-heavy', './images/drone-heavy.png');
+    preloadDrones(this);
     this.load.image('snowflake', './images/snowflake.png');
     this.load.image('bomb', './images/bomb.png');
     this.load.image('coins', './images/coins.png');
@@ -237,28 +240,8 @@ export class GameScene extends Phaser.Scene {
     this.hitEffects.advance(step);
     this.movePlayer(step / 1000);
     this.buffs.advance(this, this.survivedMs, step, this.player, this.health, this.stats.maxHealth);
-    if (this.initialWavePending) {
-      for (let side = 0; side < INITIAL_DRONES; side++) spawnDrone(this, this.drones, this.survivedMs, side);
-      this.initialWavePending = false;
-    }
-    this.spawnTimer -= step;
-    if (this.spawnTimer <= 0) {
-      const waveSize = this.survivedMs >= EXTRA_DRONE_AFTER_MS ? 2 : 1;
-      for (let i = 0; i < waveSize; i++) spawnDrone(this, this.drones, this.survivedMs);
-      this.spawnTimer = Math.max(MIN_SPAWN_INTERVAL_MS,
-        GAME_BALANCE.normalDroneSpawnIntervalMs - this.survivedMs / SPAWN_ACCELERATION);
-    }
-    this.fastDroneSpawnTimer -= step;
-    if (this.fastDroneSpawnTimer <= 0) {
-      spawnDrone(this, this.drones, this.survivedMs, Phaser.Math.Between(0, 3), 'fast');
-      this.fastDroneSpawnTimer = Phaser.Math.Between(FAST_DRONE_MIN_INTERVAL_MS, FAST_DRONE_MAX_INTERVAL_MS);
-    }
-    // Ускоряем и уже запущенный таймер, не создавая лишнего дрона в момент перехода.
-    this.heavyDroneSpawnTimer -= step + Phaser.Math.Clamp(this.survivedMs - HEAVY_DRONE_RUSH_MS, 0, step);
-    if (this.heavyDroneSpawnTimer <= 0) {
-      spawnDrone(this, this.drones, this.survivedMs, Phaser.Math.Between(0, 3), 'heavy');
-      this.heavyDroneSpawnTimer = Phaser.Math.Between(HEAVY_DRONE_MIN_INTERVAL_MS, HEAVY_DRONE_MAX_INTERVAL_MS);
-    }
+    this.bosses.advance(this, this.drones, this.survivedMs);
+    this.advanceWaves(step);
     const rate = this.fireRate();
     this.giftLauncher.tryFire(this, step, this.player, this.drones, rate);
     this.snowflake.tryFire(this, step, this.player, this.movementDirection, rate);
@@ -278,6 +261,43 @@ export class GameScene extends Phaser.Scene {
     if (!this.upgradeOpen) this.collectCoins();
     this.refreshHud();
     this.refreshPlayerEffects();
+  }
+
+  private advanceWaves(step: number): void {
+    if (this.initialWavePending) {
+      for (let side = 0; side < INITIAL_DRONES; side++) spawnDrone(this, this.drones, this.survivedMs, side);
+      this.initialWavePending = false;
+    }
+    const boosted = this.bosses.commanderDefeated;
+    const rate = boosted ? AFTER_COMMANDER_RATE : 1;
+    this.spawnTimer -= step * rate;
+    this.fastDroneSpawnTimer -= step * rate;
+    const rush = Phaser.Math.Clamp(this.survivedMs - HEAVY_DRONE_RUSH_MS, 0, step);
+    this.heavyDroneSpawnTimer -= (step + rush) * (boosted ? AFTER_COMMANDER_HEAVY_RATE : 1);
+    if (this.spawnTimer > 0 && this.fastDroneSpawnTimer > 0 && this.heavyDroneSpawnTimer > 0) return;
+
+    // Боссы и их подкрепление не занимают места в обычной волне.
+    let free = Math.round(MAX_WAVE_DRONES * rate);
+    for (const drone of this.drones) {
+      if (!isBoss(drone) && drone.kind !== 'mini') free--;
+    }
+    // Если поле заполнено, особые дроны ждут первого свободного места.
+    if (this.heavyDroneSpawnTimer <= 0 && free > 0) {
+      spawnDrone(this, this.drones, this.survivedMs, undefined, 'heavy');
+      this.heavyDroneSpawnTimer = Phaser.Math.Between(HEAVY_DRONE_MIN_INTERVAL_MS, HEAVY_DRONE_MAX_INTERVAL_MS);
+      free--;
+    }
+    if (this.fastDroneSpawnTimer <= 0 && free > 0) {
+      spawnDrone(this, this.drones, this.survivedMs, undefined, 'fast');
+      this.fastDroneSpawnTimer = Phaser.Math.Between(FAST_DRONE_MIN_INTERVAL_MS, FAST_DRONE_MAX_INTERVAL_MS);
+      free--;
+    }
+    if (this.spawnTimer <= 0) {
+      const waveSize = this.survivedMs >= EXTRA_DRONE_AFTER_MS ? 2 : 1;
+      for (let i = 0; i < Math.min(free, waveSize); i++) spawnDrone(this, this.drones, this.survivedMs);
+      this.spawnTimer += Math.max(MIN_SPAWN_INTERVAL_MS,
+        GAME_BALANCE.normalDroneSpawnIntervalMs - this.survivedMs / SPAWN_ACCELERATION);
+    }
   }
 
   private drawBackground(): void {
@@ -328,6 +348,7 @@ export class GameScene extends Phaser.Scene {
       if (!element) throw new Error(`HUD element #${id} is unavailable.`);
       return element;
     };
+    this.bosses = new Bosses(get('boss-hud'));
     this.healthDisplay = get('health-text');
     this.pauseButton = get('touch-pause') as HTMLButtonElement;
     this.refreshPauseButton();
@@ -584,8 +605,10 @@ export class GameScene extends Phaser.Scene {
     for (let i = this.drones.length - 1; i >= 0; i--) {
       const drone = this.drones[i];
       if (Phaser.Math.Distance.Between(this.player.x, this.player.y, drone.view.x, drone.view.y) > PLAYER_RADIUS + drone.radius) continue;
-      drone.view.destroy();
-      this.drones.splice(i, 1);
+      if (!isBoss(drone)) {
+        drone.view.destroy();
+        this.drones.splice(i, 1);
+      }
       const blocked = this.buffs.absorbHit(this.survivedMs);
       this.hitEffects.showPlayerHit(this.player.x, this.player.y, blocked ? 'shield' : 'hurt', this.stats.hitDamage);
       if (!blocked) {
@@ -606,7 +629,9 @@ export class GameScene extends Phaser.Scene {
     const damage = baseDamage * this.stats.damage;
     this.damageDealt[weapon] += Math.min(drone.health, damage);
     this.hitEffects.show(x, y, weapon);
-    if (!damageDrone(drone, damage)) return false;
+    const destroyed = damageDrone(drone, damage);
+    if (isBoss(drone)) this.bosses.onHit(drone, this.survivedMs);
+    if (!destroyed) return false;
     drone.view.destroy();
     this.drones.splice(index, 1);
     this.coins.drop(x, y, drone.xpReward);

@@ -2,31 +2,27 @@ import Phaser from 'phaser';
 import { GAME_BALANCE } from '../balance';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
-export const DRONE_RADIUS = 18;
-export const DRONE_MAX_HEALTH = 10;
-export const FAST_DRONE_MAX_HEALTH = 5;
-export const HEAVY_DRONE_MAX_HEALTH = 25;
-const DRONE_XP_REWARD = 1;
-const FAST_DRONE_XP_REWARD = 3;
-const HEAVY_DRONE_XP_REWARD = 10;
-
-const MASS = { normal: 1, fast: 0.7, heavy: 3 } as const;
+const types = {
+  normal:    { texture: 'drone',           size: 54,   radius: 18,   mass: 1,   speed: 1,   hp: 10,  xp: 1 },
+  fast:      { texture: 'drone-fast',      size: 70.2, radius: 18,   mass: 0.7, speed: 3,   hp: 5,   xp: 3 },
+  heavy:     { texture: 'drone-heavy',     size: 86.4, radius: 28.8, mass: 3,   speed: 1,   hp: 25,  xp: 10 },
+  commander: { texture: 'drone-commander', size: 144,  radius: 46,   mass: 10,  speed: 1,   hp: 300, xp: 10 },
+  queen:     { texture: 'drone-queen',     size: 160,  radius: 54,   mass: 12,  speed: 0.6, hp: 500, xp: 10 },
+  mini:      { texture: 'drone-mini',      size: 44,   radius: 14,   mass: 0.6, speed: 1,   hp: 9,   xp: 1 },
+} as const;
+export type DroneKind = keyof typeof types;
+const COMMANDER_RAGE_HP = 100;
+const COMMANDER_RAGE_SPEED = 1.2;
 const SPACING = 2;
 const MAX_STEP_SECONDS = 1 / 120;
 const SEPARATION_RATE = 90;
 const MIN_SPACING = 0.94;
 const RETRY_RATIO = 0.76;
 const MAX_PASSES = 4;
-const MAX_DRONES = 70;
-const DRONE_SPRITE_WIDTH = 54;
-const DRONE_SPRITE_HEIGHT = 54;
-const FAST_DRONE_SPEED_MULTIPLIER = 3;
-const FAST_DRONE_SPRITE_SCALE = 1.3;
-const HEAVY_DRONE_SPRITE_SCALE = 1.6;
 
 export type Drone = {
   view: Phaser.GameObjects.Image;
-  kind: keyof typeof MASS;
+  kind: DroneKind;
   speed: number;
   health: number;
   radius: number;
@@ -35,48 +31,58 @@ export type Drone = {
   spacingRadius: number;
 };
 
+export function preloadDrones(scene: Phaser.Scene): void {
+  for (const { texture } of Object.values(types)) scene.load.image(texture, `./images/${texture}.png`);
+}
+
+export function isBoss(drone: Drone): boolean {
+  return drone.kind === 'commander' || drone.kind === 'queen';
+}
+
 export function spawnDrone(
   scene: Phaser.Scene, drones: Drone[], survivedMs: number, side = Phaser.Math.Between(0, 3),
-  kind: keyof typeof MASS = 'normal',
-): void {
-  if (drones.length >= MAX_DRONES) return;
-  const fast = kind === 'fast';
-  const heavy = kind === 'heavy';
+  kind: DroneKind = 'normal',
+): Drone {
   const viewBounds = scene.cameras.main.worldView;
-  const x = side === 0 ? viewBounds.left - 35 : side === 1 ? viewBounds.right + 35 :
+  const margin = Math.max(35, types[kind].size / 2);
+  const x = side === 0 ? viewBounds.left - margin : side === 1 ? viewBounds.right + margin :
     Phaser.Math.Between(viewBounds.left + 30, viewBounds.right - 30);
-  const y = side === 2 ? viewBounds.top - 35 : side === 3 ? viewBounds.bottom + 35 :
+  const y = side === 2 ? viewBounds.top - margin : side === 3 ? viewBounds.bottom + margin :
     Phaser.Math.Between(viewBounds.top + 30, viewBounds.bottom - 30);
-  const spawnX = Phaser.Math.Clamp(x, 24, WORLD_WIDTH - 24);
-  const spawnY = Phaser.Math.Clamp(y, 24, WORLD_HEIGHT - 24);
-  const view = scene.add.image(spawnX, spawnY, heavy ? 'drone-heavy' : fast ? 'drone-fast' : 'drone');
-  const spriteScale = heavy ? HEAVY_DRONE_SPRITE_SCALE : fast ? FAST_DRONE_SPRITE_SCALE : 1;
-  view.setDisplaySize(DRONE_SPRITE_WIDTH * spriteScale, DRONE_SPRITE_HEIGHT * spriteScale);
+  return addDrone(scene, drones, survivedMs, kind, x, y);
+}
+
+export function addDrone(
+  scene: Phaser.Scene, drones: Drone[], survivedMs: number, kind: DroneKind, x: number, y: number,
+): Drone {
+  const { texture, size, radius, mass, speed, hp, xp } = types[kind];
+  const inset = Math.max(24, radius);
+  const view = scene.add.image(Phaser.Math.Clamp(x, inset, WORLD_WIDTH - inset),
+    Phaser.Math.Clamp(y, inset, WORLD_HEIGHT - inset), texture).setDisplaySize(size, size);
   const baseSpeed = GAME_BALANCE.droneBaseSpeed + Math.min(100, survivedMs / 1000);
-  const radius = heavy ? DRONE_RADIUS * HEAVY_DRONE_SPRITE_SCALE : DRONE_RADIUS;
-  drones.push({
-    view,
-    kind,
-    speed: baseSpeed * (fast ? FAST_DRONE_SPEED_MULTIPLIER : 1),
-    health: heavy ? HEAVY_DRONE_MAX_HEALTH : fast ? FAST_DRONE_MAX_HEALTH : DRONE_MAX_HEALTH,
-    radius,
-    mass: MASS[kind],
-    spacingRadius: radius + (fast ? 0 : SPACING),
-    xpReward: heavy ? HEAVY_DRONE_XP_REWARD : fast ? FAST_DRONE_XP_REWARD : DRONE_XP_REWARD,
-  });
+  const drone = {
+    view, kind, speed: baseSpeed * speed, health: hp, radius, mass,
+    spacingRadius: radius + (kind === 'fast' ? 0 : SPACING), xpReward: xp,
+  };
+  drones.push(drone);
+  return drone;
 }
 
 export function damageDrone(drone: Drone, damage: number): boolean {
+  const previous = drone.health;
   drone.health = Math.max(0, drone.health - damage);
+  if (drone.kind === 'commander' && previous > COMMANDER_RAGE_HP && drone.health <= COMMANDER_RAGE_HP) {
+    drone.speed *= COMMANDER_RAGE_SPEED;
+  }
   return drone.health === 0;
 }
 
-// Размер сектора не меньше дистанции контакта двух тяжёлых дронов. Внешний ряд пустых ячеек упрощает обход у стен.
-const CELL_SIZE = Math.ceil(2 * (DRONE_RADIUS * HEAVY_DRONE_SPRITE_SCALE + SPACING));
+// Соседние сектора должны покрывать контакт даже двух боссов.
+const CELL_SIZE = Math.ceil(2 * (Math.max(...Object.values(types).map(type => type.radius)) + SPACING));
 const STRIDE = Math.ceil(WORLD_WIDTH / CELL_SIZE) + 2;
 const ROWS = Math.ceil(WORLD_HEIGHT / CELL_SIZE) + 2;
 const heads = new Int16Array(STRIDE * ROWS);
-const next = new Int16Array(MAX_DRONES);
+const next: number[] = [];
 
 export function moveDrones(drones: Drone[], player: Phaser.GameObjects.Image, seconds: number): void {
   if (!drones.length || seconds <= 0) return;
