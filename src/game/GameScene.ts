@@ -4,11 +4,12 @@ import { Coins, type PickupReward } from './coins';
 import { Buffs, buffInfo, type BuffType } from './buffs/buffs';
 import { BuffEffects } from './buffs/buffEffects';
 import { BONUS_LIMIT, bonuses, RunBonuses, type BonusId } from './buffs/runBonuses';
-import { HitEffects, type DroneHit } from './hitEffects';
+import { HitEffects, type DroneHit, type WeaponId } from './hitEffects';
 import { damageDrone, isBoss, isReinforcement, moveDrones, preloadDrones, spawnDrone, type Drone } from './enemies/drones';
 import { Bosses } from './enemies/bosses';
 import { TouchControls } from './input/touchControls';
 import { Bomb, BOMB_BASE_DAMAGE, BOMB_MAX_LEVEL, BOMB_RADIUS_PERCENT } from './weapons/bomb';
+import { CandyCanes, CANDY_MAX_LEVEL } from './weapons/candyCanes';
 import { GiftLauncher, GIFT_LAUNCHER_MAX_LEVEL, GIFT_LAUNCHER_RICOCHET_LEVEL, GIFT_RATE_PERCENT, preloadGifts } from './weapons/giftLauncher';
 import { Snowflake, snowflakeDamage, SNOWFLAKE_MAX_LEVEL } from './weapons/snowflake';
 import { MainMenu } from './MainMenu';
@@ -40,7 +41,6 @@ const SANTA_SPRITE_WIDTH = 96;
 const SANTA_SPRITE_HEIGHT = 96;
 const REWARD_COINS = 20;
 const SKY_TILE_SIZE = 600;
-type WeaponId = 'gift' | 'snowflake' | 'bomb';
 type Choice = WeaponId | BonusId;
 const CHOICE_LIMIT = 3;
 
@@ -74,9 +74,15 @@ const weaponIcons = {
   gift: { name: 'Подаркомёт', image: 'gift-red.png' },
   snowflake: { name: 'Снежинка', image: 'snowflake.png' },
   bomb: { name: 'Бомба', image: 'bomb.png' },
+  candy: { name: 'Леденцы', image: 'candy.png' },
 };
+
+function isWeapon(id: Choice): id is WeaponId {
+  return id in weaponIcons;
+}
+
 function itemIcon(id: Choice) {
-  if (id === 'gift' || id === 'snowflake' || id === 'bomb') return weaponIcons[id];
+  if (isWeapon(id)) return weaponIcons[id];
   return { name: bonuses[id].name, image: `bonus-${id}.png` };
 }
 
@@ -114,6 +120,8 @@ export class GameScene extends Phaser.Scene {
   private rapidTimerDisplay!: HTMLElement;
   private rapidSecondsDisplay!: HTMLElement;
   private weaponSlots: HTMLElement[] = [];
+  private candyShade?: HTMLElement;
+  private lastCandyPercent = 0;
   private levelDisplay!: HTMLElement;
   private xpText!: HTMLElement;
   private xpFill!: HTMLElement;
@@ -124,6 +132,7 @@ export class GameScene extends Phaser.Scene {
   private giftLauncher = new GiftLauncher();
   private snowflake = new Snowflake();
   private bomb = new Bomb();
+  private candy = new CandyCanes();
   private equippedWeapons: WeaponId[] = ['gift'];
   private movementDirection = { x: 1, y: 0 };
   private buffs = new Buffs();
@@ -132,7 +141,7 @@ export class GameScene extends Phaser.Scene {
   private score = 0;
   private bestScore = 0;
   private totalCoins = 0;
-  private damageDealt: Record<WeaponId, number> = { gift: 0, snowflake: 0, bomb: 0 };
+  private damageDealt: Record<WeaponId, number> = { gift: 0, snowflake: 0, bomb: 0, candy: 0 };
   private damageTaken = 0;
   private regenMs = 0;
   private level = 1;
@@ -161,6 +170,7 @@ export class GameScene extends Phaser.Scene {
     this.load.svg('chest', './images/chest.svg');
     this.load.image('snowflake', './images/snowflake.png');
     this.load.image('bomb', './images/bomb.png');
+    this.load.image('candy', './images/candy.png');
     this.load.image('coins', './images/coins.png');
     preloadGifts(this);
     Buffs.preload(this);
@@ -174,7 +184,7 @@ export class GameScene extends Phaser.Scene {
     this.score = 0;
     this.bestScore = Math.max(this.bestScore, this.readBestScore());
     this.totalCoins = 0;
-    this.damageDealt = { gift: 0, snowflake: 0, bomb: 0 };
+    this.damageDealt = { gift: 0, snowflake: 0, bomb: 0, candy: 0 };
     this.damageTaken = 0;
     this.regenMs = 0;
     this.level = 1;
@@ -262,6 +272,7 @@ export class GameScene extends Phaser.Scene {
     this.giftLauncher.checkHits(this.drones, this.hitDrone);
     this.snowflake.checkHits(this.drones, this.hitDrone);
     this.bomb.update(this, step, this.drones, this.hitDrone);
+    this.candy.update(this, step, this.player, this.drones, rate, this.hitDrone);
     const collected = this.buffs.collect(this.survivedMs, this.player, this.health, this.stats.maxHealth);
     this.health = collected.health;
     if (collected.rapidStarted) this.shortenFireTimers();
@@ -388,8 +399,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private renderSlots(): void {
+    this.candyShade = undefined;
     const weapons = this.equippedWeapons.map(id => {
-      const level = id === 'gift' ? this.giftLauncher.level : id === 'snowflake' ? this.snowflake.level : this.bomb.level;
+      const level = id === 'gift' ? this.giftLauncher.level : this[id].level;
       return [id, level] as const;
     });
     this.fillSlots(this.weaponSlots, weapons, 'оружия');
@@ -415,6 +427,13 @@ export class GameScene extends Phaser.Scene {
       level.className = 'slot-level';
       level.textContent = String(rank);
       slot.append(icon, level);
+      if (id === 'candy') {
+        this.candyShade = document.createElement('i');
+        this.candyShade.className = 'candy-recharge';
+        slot.insertBefore(this.candyShade, level);
+        this.lastCandyPercent = -1;
+        this.refreshCandyShade();
+      }
       slot.title = name;
       slot.setAttribute('aria-label', `${name}, уровень ${rank}`);
     });
@@ -437,7 +456,15 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private refreshCandyShade(): void {
+    const percent = this.candy.rechargePercent;
+    if (!this.candyShade || percent === this.lastCandyPercent) return;
+    this.candyShade.style.transform = `scaleY(${percent / 100})`;
+    this.lastCandyPercent = percent;
+  }
+
   private refreshHud(): void {
+    this.refreshCandyShade();
     const seconds = Math.floor(this.survivedMs / 1000);
     const shield = this.buffs.shieldSeconds(this.survivedMs);
     const rapid = this.buffs.rapidSeconds(this.survivedMs);
@@ -538,6 +565,7 @@ export class GameScene extends Phaser.Scene {
     this.giftLauncher = new GiftLauncher();
     this.snowflake = new Snowflake();
     this.bomb = new Bomb();
+    this.candy = new CandyCanes();
     this.renderSlots();
     this.refreshHud();
     this.started = true;
@@ -702,6 +730,7 @@ export class GameScene extends Phaser.Scene {
     if (this.giftLauncher.canUpgrade) available.push('gift');
     if (this.snowflake.canUpgrade) available.push('snowflake');
     if (this.bomb.canUpgrade) available.push('bomb');
+    if (this.candy.canUpgrade) available.push('candy');
     available.push(...this.runBonuses.available());
     return available;
   }
@@ -771,8 +800,7 @@ export class GameScene extends Phaser.Scene {
       const { name, image } = itemIcon(id);
       const button = document.createElement('button');
       button.dataset.choice = id;
-      const isWeapon = id === 'gift' || id === 'snowflake' || id === 'bomb';
-      button.className = isWeapon ? 'weapon-choice' : 'bonus-choice';
+      button.className = isWeapon(id) ? 'weapon-choice' : 'bonus-choice';
       const [rank, limit, effect] = this.choiceDetails(id);
       button.innerHTML = `<img alt="" src="./images/${image}">
         <span><strong>${name}</strong><small>${effect}</small></span>
@@ -834,6 +862,7 @@ export class GameScene extends Phaser.Scene {
     if (id === 'gift') return [this.giftLauncher.level, GIFT_LAUNCHER_MAX_LEVEL, this.giftUpgradeLabel()];
     if (id === 'snowflake') return [this.snowflake.level, SNOWFLAKE_MAX_LEVEL, this.snowflakeUpgradeLabel()];
     if (id === 'bomb') return [this.bomb.level, BOMB_MAX_LEVEL, this.bombUpgradeLabel()];
+    if (id === 'candy') return [this.candy.level, CANDY_MAX_LEVEL, this.candy.upgradeLabel];
     const { step, effect } = bonuses[id];
     const unit = id === 'armor' || id === 'health' ? '' : '%';
     return [this.runBonuses.levels.get(id) ?? 0, BONUS_LIMIT, `+${step.toLocaleString('ru-RU')}${unit} ${effect}`];
@@ -898,8 +927,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private applyUpgrade(choice: Choice): void {
-    if (choice === 'gift' || choice === 'snowflake' || choice === 'bomb') {
-      const weapon = choice === 'gift' ? this.giftLauncher : choice === 'snowflake' ? this.snowflake : this.bomb;
+    if (isWeapon(choice)) {
+      const weapon = choice === 'gift' ? this.giftLauncher : this[choice];
       weapon.upgrade(this.fireRate());
       if (!this.equippedWeapons.includes(choice)) this.equippedWeapons.push(choice);
     } else {
