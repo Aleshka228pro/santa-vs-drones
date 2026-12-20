@@ -14,6 +14,7 @@ import { Garland, GARLAND_MAX_LEVEL } from './weapons/garland';
 import { GiftLauncher, GIFT_LAUNCHER_MAX_LEVEL, GIFT_LAUNCHER_RICOCHET_LEVEL, GIFT_RATE_PERCENT, preloadGifts } from './weapons/giftLauncher';
 import { Snowflake, snowflakeDamage, SNOWFLAKE_MAX_LEVEL } from './weapons/snowflake';
 import { MainMenu } from './MainMenu';
+import { GameAudio } from './GameAudio';
 import { Progress } from './progress';
 import { PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from './world';
 
@@ -119,6 +120,7 @@ export class GameScene extends Phaser.Scene {
   private baseStats = this.progress.stats();
   private stats = this.baseStats;
   private mainMenu?: MainMenu;
+  private gameAudio!: GameAudio;
   private healthDisplay!: HTMLElement;
   private healthBar!: HTMLProgressElement;
   private scoreDisplay!: HTMLElement;
@@ -190,6 +192,7 @@ export class GameScene extends Phaser.Scene {
     this.load.image('coins', './images/coins.png');
     preloadGifts(this);
     Buffs.preload(this);
+    GameAudio.preload(this);
   }
 
   create(data?: { autoStart?: boolean }): void {
@@ -225,6 +228,7 @@ export class GameScene extends Phaser.Scene {
     this.coins = new Coins(this);
     this.createPlayer();
     this.hitEffects = new HitEffects(this);
+    this.gameAudio ??= new GameAudio(this);
     this.bindHud();
     this.refreshHud();
     this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
@@ -249,18 +253,27 @@ export class GameScene extends Phaser.Scene {
       });
       this.wasd = keys as typeof this.wasd;
       const onNumber = (event: KeyboardEvent) => {
-        if (this.upgradeOpen && !event.repeat && /^[1-3]$/.test(event.key)) this.chooseUpgrade(Number(event.key) - 1);
+        if (this.upgradeOpen && !event.repeat && /^[1-3]$/.test(event.key)) {
+          this.gameAudio.effect('click');
+          this.chooseUpgrade(Number(event.key) - 1);
+        }
       };
       this.input.keyboard.on('keydown', onNumber);
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.keyboard?.off('keydown', onNumber));
       this.pauseKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.P);
       this.input.keyboard.on('keydown-R', () => {
-        if (this.gameOver) this.scene.restart({ autoStart: true });
+        if (this.gameOver) {
+          this.gameAudio.effect('click');
+          this.scene.restart({ autoStart: true });
+        }
       });
     }
     this.mainMenu ??= new MainMenu(this.progress, () => this.startGame());
     if (data?.autoStart) this.startGame();
-    else this.mainMenu.open(this.bestScore);
+    else {
+      this.gameAudio.playMusic('menu');
+      this.mainMenu.open(this.bestScore);
+    }
   }
 
   private adjustCamera(): void {
@@ -278,6 +291,7 @@ export class GameScene extends Phaser.Scene {
     const pausePressed = this.pauseKey ? Phaser.Input.Keyboard.JustDown(this.pauseKey) : false;
     if (!this.started || this.gameOver) return;
     if (pausePressed && !this.upgradeOpen) {
+      this.gameAudio.effect('click');
       this.togglePause();
       return;
     }
@@ -406,7 +420,7 @@ export class GameScene extends Phaser.Scene {
       if (!element) throw new Error(`HUD element #${id} is unavailable.`);
       return element;
     };
-    this.bosses = new Bosses(get('boss-hud'));
+    this.bosses = new Bosses(get('boss-hud'), this.gameAudio);
     this.healthDisplay = get('health-text');
     this.pauseButton = get('touch-pause') as HTMLButtonElement;
     this.refreshPauseButton();
@@ -591,6 +605,7 @@ export class GameScene extends Phaser.Scene {
 
   private startGame(): void {
     if (this.started) return;
+    this.gameAudio.playMusic('flight');
     this.baseStats = this.progress.stats();
     this.stats = this.baseStats;
     this.health = this.stats.maxHealth;
@@ -607,6 +622,7 @@ export class GameScene extends Phaser.Scene {
   private togglePause(): void {
     this.paused = !this.paused;
     this.time.paused = this.paused;
+    this.gameAudio.setPaused(this.paused);
     this.refreshPauseButton();
     if (this.paused) {
       const panel = this.showMenu('Пауза', 'Нажми P, чтобы продолжить. Если завершишь забег, монеты сохранятся.', 'Продолжить', () => this.togglePause(),
@@ -621,6 +637,8 @@ export class GameScene extends Phaser.Scene {
         label.append(toggle, `Автоматически брать ${REWARD_COINS} монет за уровень`);
         panel.insertBefore(label, panel.querySelector('button'));
       }
+      const controls = document.querySelector('#lobby .audio-settings');
+      if (controls) panel.insertBefore(controls.cloneNode(true), panel.querySelector('button'));
     } else {
       this.removeOverlay();
     }
@@ -752,6 +770,7 @@ export class GameScene extends Phaser.Scene {
     while (!this.upgradeOpen && this.xp >= this.xpNeeded()) {
       this.xp -= this.xpNeeded();
       this.level++;
+      this.gameAudio.effect('level');
       this.showUpgradeMenu();
     }
     if (this.pauseButton.disabled !== this.upgradeOpen) this.refreshPauseButton();
@@ -977,6 +996,7 @@ export class GameScene extends Phaser.Scene {
 
   private endGame(): void {
     this.gameOver = true;
+    this.gameAudio.playMusic('menu');
     this.refreshPauseButton();
     const seconds = Math.floor(this.survivedMs / 1000);
     const points = this.currentPoints();

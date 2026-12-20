@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { addDrone, QUEEN_RAGE_HP, spawnDrone, type Drone } from './drones';
 import { PLAYER_RADIUS } from '../world';
+import type { GameAudio } from '../GameAudio';
 
 const COMMANDER_START_MS = 180_000;
 const QUEEN_DELAY_MS = 60_000;
@@ -20,7 +21,7 @@ export class Bosses {
   commanderDefeated = false;
   queenDefeatedAt = Infinity;
 
-  constructor(private readonly hud: HTMLElement) {
+  constructor(private readonly hud: HTMLElement, private readonly audio: GameAudio) {
     hud.replaceChildren();
   }
 
@@ -49,6 +50,7 @@ export class Bosses {
       value.textContent = `${Math.ceil(drone.health)} / ${bar.max}`;
       return;
     }
+    this.audio.effect('victory');
     row.remove();
     this.bars.delete(drone);
     const { scene, x, y } = drone.view;
@@ -76,6 +78,7 @@ export class Bosses {
 
   private spawn(player: Phaser.GameObjects.Image, drones: Drone[], now: number, kind: 'commander' | 'queen'): Drone {
     const drone = spawnDrone(player, drones, now, kind);
+    this.audio.effect('warning');
     const row = document.createElement('label');
     row.className = `boss-bar ${kind}`;
     const name = kind === 'commander' ? 'Командир' : 'Дрон-матка';
