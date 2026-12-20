@@ -8,7 +8,7 @@ const types = {
   normal:    { texture: 'drone',           size: 54,   radius: 18,   mass: 1,   speed: 1,   hp: 10,  xp: 1 },
   fast:      { texture: 'drone-fast',      size: 70.2, ...fastStats, xp: 3 },
   heavy:     { texture: 'drone-heavy',     size: 86.4, radius: 28.8, mass: 3,   speed: 1,   hp: 25,  xp: 3 },
-  sniper:    { texture: 'drone-sniper',    size: 76,   radius: 25,   mass: 2,   speed: 0.9, hp: 15,  xp: 10 },
+  sniper:    { texture: 'drone-sniper',    size: 76,   radius: 25,   mass: 2,   speed: 0.9, hp: 20,  xp: 10 },
   rammer:    { texture: 'drone-destroyer', size: 76,   radius: 25,   mass: 3,   speed: 0.8, hp: 30,  xp: 10 },
   commander: { texture: 'drone-commander', size: 144,  radius: 46,   mass: 10,  speed: 1,   hp: 700, xp: 100 },
   queen:     { texture: 'drone-queen',     size: 160,  radius: 54,   mass: 12,  speed: 0.6, hp: 1000, xp: 200 },
