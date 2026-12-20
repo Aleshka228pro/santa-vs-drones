@@ -34,11 +34,27 @@ export class MainMenu {
       this.renderShop();
     };
     get('help').onclick = () => this.show('rules');
+    const sound = get('sound-settings');
+    sound.onclick = () => {
+      sound.setAttribute('aria-expanded', String(sound.getAttribute('aria-expanded') !== 'true'));
+    };
+    document.addEventListener('click', event => {
+      if (event.target instanceof Element && !event.target.closest('#sound-settings, .audio-settings')) {
+        sound.setAttribute('aria-expanded', 'false');
+      }
+    });
     this.lobby.querySelectorAll<HTMLButtonElement>('.back').forEach(button => {
       button.onclick = () => this.show('home');
     });
     document.addEventListener('keydown', event => {
       if (this.lobby.hidden || event.repeat) return;
+      if (sound.getAttribute('aria-expanded') === 'true') {
+        if (event.key === 'Escape') {
+          sound.setAttribute('aria-expanded', 'false');
+          sound.focus();
+        }
+        return;
+      }
       if (event.key === 'Escape') this.show('home');
       if (event.key === 'Enter' && !get('home').hidden && !(event.target instanceof HTMLButtonElement)) play.click();
     });

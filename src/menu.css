@@ -42,13 +42,15 @@
 #lobby button:active:enabled { transform: translateY(3px); }
 #lobby button:focus-visible { outline: 3px solid white; outline-offset: 4px; }
 .lobby-top {
+  position: relative;
+  z-index: 2;
   width: min(100%, 1320px);
   display: flex;
   align-items: center;
   gap: 12px;
   font-size: 18px;
 }
-.counter, #help, #lobby .back {
+.counter, #help, #sound-settings, #lobby .back {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -64,8 +66,41 @@
 .counter span { font-size: .85em; color: #badbff; }
 .counter svg { color: #ffcd49; width: 23px; }
 #lobby #help { width: 45px; font-size: 23px; }
-.audio-settings { display: flex; justify-content: center; gap: 8px; }
-#lobby .audio-settings span { display: none; }
+#lobby #sound-settings[aria-expanded="true"] { background: #215185; border-color: #a9f4ff; }
+#sound-settings[aria-expanded="false"] + .audio-settings { display: none; }
+#lobby .audio-settings {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  width: min(100%, 350px);
+  padding: 10px 12px;
+  border: 2px solid #4774aa;
+  border-radius: 18px;
+  background: #102c53;
+  box-shadow: 0 8px 24px #03153180;
+}
+.audio-settings > div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 9px;
+}
+.audio-settings > div + div { margin-top: 6px; }
+.audio-settings input {
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: #ffcf55;
+  touch-action: none;
+}
+.audio-settings output {
+  font-size: 14px;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+  color: #ffdf88;
+  text-align: right;
+}
 .menu-panel .audio-settings { margin-bottom: 16px; }
 #lobby .audio-settings button, .menu-panel .audio-settings button {
   display: flex;
@@ -73,9 +108,8 @@
   justify-content: center;
   gap: 6px;
   margin: 0;
-  height: 45px;
-  min-width: 45px;
-  padding: 0 9px;
+  height: 40px;
+  padding: 0 6px;
   border-radius: 24px;
   border: 2px solid #4774aa;
   background: #0c264dee;
@@ -258,10 +292,11 @@
 }
 @media (max-width: 560px) {
   #lobby { padding: max(12px,env(safe-area-inset-top)) 9px 24px; }
-  .lobby-top, .lobby-top .audio-settings { font-size: 15px; gap: 5px; }
+  .lobby-top { font-size: 15px; gap: 5px; }
   .counter { gap: 4px; padding: 0 7px; height: 40px; }
   .counter span { display: none; }
-  #lobby #help, #lobby .audio-settings button { min-width: 40px; width: 40px; height: 40px; padding: 0; }
+  #lobby #help { min-width: 40px; width: 40px; height: 40px; padding: 0; }
+  #sound-settings { height: 40px; padding: 0 9px; gap: 5px; }
   .sheet { padding: 16px 9px; border-radius: 18px; }
   .sheet h2 { font-size: 25px; }
   .sheet p { font-size: 14px; }
