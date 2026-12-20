@@ -321,6 +321,7 @@ export class GameScene extends Phaser.Scene {
     this.bomb.update(this, step, this.drones, this.hitDrone);
     this.candy.update(this, step, this.player, this.drones, rate, this.hitDrone);
     this.garland.update(this, step, this.player, this.drones, rate, this.hitDrone);
+    this.enemyAttacks.spawnSniper(this.player, this.drones, this.survivedMs, this.bosses.queenDefeatedAt);
     const collected = this.buffs.collect(this.survivedMs, this.player, this.health, this.stats.maxHealth);
     if (collected.pickedUp) this.gameAudio.effect('buff');
     this.health = collected.health;

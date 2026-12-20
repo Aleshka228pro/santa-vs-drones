@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { DESTROYER_DOUBLE_HP, DESTROYER_RAGE_HP, spawnDrone, type Drone } from './drones';
 import { PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
-const SNIPER_START = 600_000;
+const SNIPER_START = 510_000; // 08:30
 const SNIPER_LIMIT = 3;
 const SHOT_SPEED = 360;
 const SHOT_RADIUS = 8;
@@ -39,16 +39,18 @@ export class EnemyAttacks {
   private readonly shots: Shot[] = [];
   private graphics?: Phaser.GameObjects.Graphics;
 
+  spawnSniper(player: Player, drones: Drone[], now: number, queenDefeatedAt: number): void {
+    if (now < Math.max(this.sniperAt, queenDefeatedAt)) return;
+    if (drones.filter(d => d.kind === 'sniper').length >= SNIPER_LIMIT) {
+      this.sniperAt = now + 1000;
+      return;
+    }
+    spawnDrone(player, drones, now, 'sniper');
+    this.sniperAt = now + Phaser.Math.Between(6000, 10000);
+  }
+
   advance(player: Player, drones: Drone[], now: number, step: number): boolean {
     if (now < SNIPER_START) return false;
-    if (now >= this.sniperAt) {
-      if (drones.filter(d => d.kind === 'sniper').length < SNIPER_LIMIT) {
-        spawnDrone(player, drones, now, 'sniper');
-        this.sniperAt = now + Phaser.Math.Between(6000, 10000);
-      } else {
-        this.sniperAt = now + 1000;
-      }
-    }
     const graphics = this.graphics ??= player.scene.add.graphics().setDepth(4);
     graphics.clear();
     for (const drone of drones) {
