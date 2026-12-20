@@ -5,7 +5,7 @@ import type { GameAudio } from '../GameAudio';
 
 const COMMANDER_START_MS = 180_000;
 const QUEEN_DELAY_MS = 60_000;
-const DESTROYER_START_MS = 660_000;
+const DESTROYER_START_MS = 600_000;
 const RAMMER_INTERVAL_MS = 10_000;
 const RAMMER_LIMIT = 6;
 const bossNames = { commander: 'Командир', queen: 'Дрон-матка', destroyer: 'Разрушитель' };

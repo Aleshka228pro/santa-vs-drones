@@ -113,9 +113,12 @@ export class EnemyAttacks {
         const x = view.x + a.dx * length, y = view.y + a.dy * length;
         const color = sniper ? 0xffdf36 : 0xff7829;
         g.lineStyle(sniper ? 10 : drone.radius * 2, color, 0.18).lineBetween(view.x, view.y, x, y);
-        g.lineStyle(sniper ? 2 : 4, color, 0.95);
-        if (!boss) g.lineBetween(view.x, view.y, x, y);
-        g.strokeCircle(x, y, sniper ? 6 : 11);
+        if (sniper) {
+          g.lineStyle(2, color, 0.95).lineBetween(view.x, view.y, x, y);
+          g.strokeCircle(x, y, 6);
+        } else if (boss) {
+          g.lineStyle(4, color, 0.95).strokeCircle(x, y, 11);
+        }
         return;
       }
       if (sniper) {
