@@ -9,6 +9,7 @@ const DESTROYER_START_MS = 600_000;
 const RAMMER_INTERVAL_MS = 10_000;
 const RAMMER_LIMIT = 6;
 const bossNames = { commander: 'Командир', queen: 'Дрон-матка', destroyer: 'Разрушитель' };
+type BossKind = keyof typeof bossNames;
 const RELEASE_INTERVAL_MS = 5_000;
 const RELEASE_COUNT = 4;
 const MAX_RELEASES = 4;
@@ -23,12 +24,16 @@ export class Bosses {
   private queen?: Drone;
   private releaseAt = Infinity;
   private readonly chests: { view: Phaser.GameObjects.Image; upgrades: number }[] = [];
-  private readonly bars = new Map<Drone, { row: HTMLElement; bar: HTMLProgressElement; value: HTMLElement }>();
+  private readonly bars = new Map<Drone, { kind: BossKind; row: HTMLElement; bar: HTMLProgressElement; value: HTMLElement }>();
   commanderDefeated = false;
   destroyerDefeated = false;
   queenDefeatedAt = Infinity;
 
-  constructor(private readonly hud: HTMLElement, private readonly audio: GameAudio) {
+  constructor(
+    private readonly hud: HTMLElement,
+    private readonly audio: GameAudio,
+    private readonly onBoss: (kind: BossKind, event: 'spawn' | 'killed') => void,
+  ) {
     hud.replaceChildren();
   }
 
@@ -76,6 +81,7 @@ export class Bosses {
     this.audio.effect('victory');
     row.remove();
     this.bars.delete(drone);
+    this.onBoss(display.kind, 'killed');
     const { scene, x, y } = drone.view;
     const view = scene.add.image(x, y, 'chest').setDisplaySize(CHEST_SIZE, CHEST_SIZE).setDepth(2);
     this.chests.push({ view, upgrades: drone.kind === 'commander' ? 1 : drone.kind === 'queen' ? 2 : 3 });
@@ -102,7 +108,7 @@ export class Bosses {
     return 0;
   }
 
-  private spawn(player: Phaser.GameObjects.Image, drones: Drone[], now: number, kind: keyof typeof bossNames): Drone {
+  private spawn(player: Phaser.GameObjects.Image, drones: Drone[], now: number, kind: BossKind): Drone {
     const drone = spawnDrone(player, drones, now, kind);
     this.audio.effect('warning');
     const row = document.createElement('label');
@@ -115,7 +121,8 @@ export class Bosses {
     value.textContent = `${drone.health} / ${drone.health}`;
     row.append(name, bar, value);
     this.hud.append(row);
-    this.bars.set(drone, { row, bar, value });
+    this.bars.set(drone, { kind, row, bar, value });
+    this.onBoss(kind, 'spawn');
     return drone;
   }
 

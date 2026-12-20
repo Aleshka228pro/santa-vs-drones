@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { track, type Goal, type Params } from '../analytics';
 import { GAME_BALANCE } from './balance';
 import { Coins, type PickupReward } from './coins';
 import { Buffs, buffInfo, type BuffType } from './buffs/buffs';
@@ -167,6 +168,8 @@ export class GameScene extends Phaser.Scene {
   private level = 1;
   private xp = 0;
   private survivedMs = 0;
+  private runId = '';
+  private phase = 1;
   private spawnTimer = 0;
   private fastDroneSpawnTimer = 0;
   private heavyDroneSpawnTimer = 0;
@@ -198,6 +201,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(data?: { autoStart?: boolean }): void {
+    // Подтверждённый повтор ещё относится к завершённому забегу.
+    if (data?.autoStart && this.gameOver) this.trackRun('restart', { outcome: this.outcome() });
     this.runBonuses = new RunBonuses();
     this.lastHud = undefined;
     this.reward = undefined;
@@ -254,7 +259,7 @@ export class GameScene extends Phaser.Scene {
         left: Phaser.Input.Keyboard.KeyCodes.A,
         right: Phaser.Input.Keyboard.KeyCodes.D,
       });
-      this.wasd = keys as typeof this.wasd;
+      this.wasd = keys as GameScene['wasd'];
       const onNumber = (event: KeyboardEvent) => {
         if (this.upgradeOpen && !event.repeat && /^[1-3]$/.test(event.key)) {
           this.gameAudio.effect('click');
@@ -272,7 +277,7 @@ export class GameScene extends Phaser.Scene {
       });
     }
     this.mainMenu ??= new MainMenu(this.progress, () => this.startGame());
-    if (data?.autoStart) this.startGame();
+    if (data?.autoStart) this.startGame('restart');
     else {
       this.gameAudio.playMusic('menu');
       this.mainMenu.open(this.bestScore);
@@ -362,11 +367,19 @@ export class GameScene extends Phaser.Scene {
     // Если поле заполнено, особые дроны ждут первого свободного места.
     if (this.heavyDroneSpawnTimer <= 0 && free > 0) {
       spawnDrone(this.player, this.drones, this.survivedMs, 'heavy');
+      if (this.phase < 3) {
+        this.phase = 3;
+        this.trackRun('phase_3_reached', { score: this.currentPoints() });
+      }
       this.heavyDroneSpawnTimer = Phaser.Math.Between(HEAVY_DRONE_MIN_INTERVAL_MS, HEAVY_DRONE_MAX_INTERVAL_MS);
       free--;
     }
     if (this.fastDroneSpawnTimer <= 0 && free > 0) {
       spawnDrone(this.player, this.drones, this.survivedMs, 'fast');
+      if (this.phase === 1) {
+        this.phase = 2;
+        this.trackRun('phase_2_reached', { score: this.currentPoints() });
+      }
       this.fastDroneSpawnTimer = fastDroneIntervalMs(this.survivedMs);
       free--;
     }
@@ -427,7 +440,10 @@ export class GameScene extends Phaser.Scene {
       if (!element) throw new Error(`HUD element #${id} is unavailable.`);
       return element;
     };
-    this.bosses = new Bosses(get('boss-hud'), this.gameAudio);
+    this.bosses = new Bosses(get('boss-hud'), this.gameAudio, (kind, event) => {
+      const prefix = kind === 'commander' ? 'boss' : kind;
+      this.trackRun(`${prefix}_${event}`, { boss_id: kind });
+    });
     this.healthDisplay = get('health-text');
     this.pauseButton = get('touch-pause') as HTMLButtonElement;
     this.refreshPauseButton();
@@ -610,7 +626,18 @@ export class GameScene extends Phaser.Scene {
     return this.stats.fireRate * this.buffs.fireRateMultiplier(this.survivedMs);
   }
 
-  private startGame(): void {
+  private trackRun(goal: Goal, params: Params): void {
+    track(goal, {
+      run_id: this.runId, elapsed_sec: Math.floor(this.survivedMs / 1000),
+      phase: this.phase, level: this.level, ...params,
+    });
+  }
+
+  private outcome(): 'defeat' | 'quit' {
+    return this.health <= 0 ? 'defeat' : 'quit';
+  }
+
+  private startGame(source: 'menu' | 'restart' = 'menu'): void {
     if (this.started) return;
     this.gameAudio.playMusic('flight');
     this.baseStats = this.progress.stats();
@@ -624,6 +651,9 @@ export class GameScene extends Phaser.Scene {
     this.renderSlots();
     this.refreshHud();
     this.started = true;
+    this.phase = 1;
+    this.runId = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    this.trackRun('game_start', { source });
   }
 
   private togglePause(): void {
@@ -983,6 +1013,12 @@ export class GameScene extends Phaser.Scene {
     const choice = this.upgradeChoices[index];
     if (!choice) return;
     this.applyUpgrade(choice);
+    const itemLevel = isWeapon(choice)
+      ? (choice === 'gift' ? this.giftLauncher : this[choice]).level
+      : this.runBonuses.levels.get(choice)!;
+    this.trackRun('upgrade_selected', {
+      item_id: choice, category: isWeapon(choice) ? 'weapon' : 'passive', item_level: itemLevel,
+    });
     this.renderSlots();
     this.upgradeOpen = false;
     this.upgradeChoices = [];
@@ -1005,11 +1041,13 @@ export class GameScene extends Phaser.Scene {
   }
 
   private endGame(): void {
+    if (this.gameOver) return;
     this.gameOver = true;
     this.gameAudio.playMusic('menu');
     this.refreshPauseButton();
     const seconds = Math.floor(this.survivedMs / 1000);
     const points = this.currentPoints();
+    this.trackRun('game_over', { score: points, duration_sec: seconds, outcome: this.outcome() });
     if (points > this.bestScore) {
       this.bestScore = points;
       try {
