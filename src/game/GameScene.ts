@@ -318,6 +318,7 @@ export class GameScene extends Phaser.Scene {
     this.candy.update(this, step, this.player, this.drones, rate, this.hitDrone);
     this.garland.update(this, step, this.player, this.drones, rate, this.hitDrone);
     const collected = this.buffs.collect(this.survivedMs, this.player, this.health, this.stats.maxHealth);
+    if (collected.pickedUp) this.gameAudio.effect('buff');
     this.health = collected.health;
     if (collected.rapidStarted) this.shortenFireTimers();
     if (collected.magnetCollected) this.collectAllCoins();
@@ -827,6 +828,7 @@ export class GameScene extends Phaser.Scene {
       }
       list.append(row);
     }
+    this.gameAudio.effect('chest');
     const button = panel.querySelector('button')!;
     panel.insertBefore(list, button);
     button.focus({ preventScroll: true });

@@ -42,7 +42,8 @@ export class Buffs {
   }
 
   collect(elapsedMs: number, player: Phaser.GameObjects.Image, health: number, maxHealth: number):
-    { health: number; rapidStarted: boolean; magnetCollected: boolean } {
+    { health: number; pickedUp: boolean; rapidStarted: boolean; magnetCollected: boolean } {
+    let pickedUp = false;
     let rapidStarted = false;
     let magnetCollected = false;
     for (let i = this.pickups.length - 1; i >= 0; i--) {
@@ -56,12 +57,13 @@ export class Buffs {
       if (buff.type === 'heal' && health === maxHealth) continue;
 
       health = this.activate(buff.type, elapsedMs, health, maxHealth);
+      pickedUp = true;
       if (buff.type === 'rapid') rapidStarted = true;
       if (buff.type === 'magnet') magnetCollected = true;
       buff.view.destroy();
       this.pickups.splice(i, 1);
     }
-    return { health, rapidStarted, magnetCollected };
+    return { health, pickedUp, rapidStarted, magnetCollected };
   }
 
   levelReward(health: number, maxHealth: number, hasCoins: boolean): BuffType {

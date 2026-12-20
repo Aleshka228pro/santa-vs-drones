@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 
-const effects = ['click', 'level', 'warning', 'victory'] as const;
+const effects = ['click', 'level', 'warning', 'victory', 'chest', 'buff'] as const;
 type Effect = typeof effects[number];
 type Track = 'menu' | 'flight';
 const storageKey = 'santa-vs-drones-audio';
