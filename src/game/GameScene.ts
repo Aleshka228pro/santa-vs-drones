@@ -7,6 +7,7 @@ import { BONUS_LIMIT, bonuses, RunBonuses, type BonusId } from './buffs/runBonus
 import { HitEffects, type DroneHit, type WeaponId } from './hitEffects';
 import { damageDrone, isBoss, isReinforcement, moveDrones, preloadDrones, spawnDrone, type Drone } from './enemies/drones';
 import { Bosses } from './enemies/bosses';
+import { EnemyAttacks } from './enemies/attacks';
 import { TouchControls } from './input/touchControls';
 import { Bomb, BOMB_BASE_DAMAGE, BOMB_MAX_LEVEL, BOMB_RADIUS_PERCENT } from './weapons/bomb';
 import { CandyCanes, CANDY_MAX_LEVEL } from './weapons/candyCanes';
@@ -146,6 +147,7 @@ export class GameScene extends Phaser.Scene {
   private overlay?: HTMLElement;
   private drones: Drone[] = [];
   private bosses!: Bosses;
+  private enemyAttacks!: EnemyAttacks;
   private giftLauncher = new GiftLauncher();
   private snowflake = new Snowflake();
   private bomb = new Bomb();
@@ -224,6 +226,7 @@ export class GameScene extends Phaser.Scene {
     this.drones = [];
     this.movementDirection = { x: 1, y: 0 };
     this.buffs = new Buffs();
+    this.enemyAttacks = new EnemyAttacks();
     this.drawBackground();
     this.coins = new Coins(this);
     this.createPlayer();
@@ -309,6 +312,7 @@ export class GameScene extends Phaser.Scene {
     this.giftLauncher.tryFire(this, step, this.player, this.drones, rate);
     this.snowflake.tryFire(this, step, this.player, this.movementDirection, rate);
     this.bomb.tryFire(this, step, this.player, this.drones, rate);
+    const shotHit = this.enemyAttacks.advance(this.player, this.drones, this.survivedMs, step);
     moveDrones(this.drones, this.player, step / 1000);
     this.giftLauncher.move(step);
     this.snowflake.move(step);
@@ -326,7 +330,7 @@ export class GameScene extends Phaser.Scene {
       const upgrades = this.bosses.collectChest(this.player);
       if (upgrades) this.openChest(upgrades);
     }
-    if (!this.upgradeOpen) this.checkPlayerHits();
+    if (!this.upgradeOpen) this.checkPlayerHits(shotHit);
     if (this.gameOver) return;
     if (!this.upgradeOpen) this.collectCoins();
     this.refreshHud();
@@ -706,27 +710,31 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private checkPlayerHits(): void {
+  private checkPlayerHits(shotHit: boolean): void {
     if (this.survivedMs - this.lastHitAt < HIT_COOLDOWN_MS) return;
+    let damage = shotHit ? this.stats.hitDamage : 0;
     for (let i = this.drones.length - 1; i >= 0; i--) {
       const drone = this.drones[i];
       if (Phaser.Math.Distance.Between(this.player.x, this.player.y, drone.view.x, drone.view.y) > PLAYER_RADIUS + drone.radius) continue;
+      const ram = drone.kind === 'destroyer' || drone.kind === 'rammer';
+      damage = this.stats.hitDamage + (ram ? 5 : 0);
       if (!isBoss(drone)) {
         drone.view.destroy();
         this.drones.splice(i, 1);
       }
-      const blocked = this.buffs.absorbHit(this.survivedMs);
-      this.hitEffects.showPlayerHit(this.player.x, this.player.y, blocked ? 'shield' : 'hurt', this.stats.hitDamage);
-      if (!blocked) {
-        this.damageTaken += Math.min(this.health, this.stats.hitDamage);
-        this.health = Math.max(0, this.health - this.stats.hitDamage);
-        this.healthBar.animate([{ filter: 'brightness(2)' }, { filter: 'none' }], 300);
-      }
-      this.lastHitAt = this.survivedMs;
-      this.refreshHud();
-      if (this.health <= 0) this.endGame();
       break;
     }
+    if (!damage) return;
+    const blocked = this.buffs.absorbHit(this.survivedMs);
+    this.hitEffects.showPlayerHit(this.player.x, this.player.y, blocked ? 'shield' : 'hurt', damage);
+    if (!blocked) {
+      this.damageTaken += Math.min(this.health, damage);
+      this.health = Math.max(0, this.health - damage);
+      this.healthBar.animate([{ filter: 'brightness(2)' }, { filter: 'none' }], 300);
+    }
+    this.lastHitAt = this.survivedMs;
+    this.refreshHud();
+    if (this.health <= 0) this.endGame();
   }
 
   private readonly hitDrone: DroneHit = (index, baseDamage, weapon) => {
@@ -741,7 +749,7 @@ export class GameScene extends Phaser.Scene {
     drone.view.destroy();
     this.drones.splice(index, 1);
     this.score++;
-    if (isBoss(drone)) this.coins.dropBossLoot(x, y, drone.xpReward);
+    if (isBoss(drone)) this.coins.dropBossLoot(x, y, drone.xpReward, drone.kind === 'destroyer' ? 20 : undefined);
     else if (drone.xpReward > 0) this.coins.drop(x, y, drone.xpReward);
     return true;
   };
@@ -796,7 +804,7 @@ export class GameScene extends Phaser.Scene {
   private openChest(count: number): void {
     this.upgradeOpen = true;
     this.refreshPauseButton();
-    const title = count === 1 ? 'Сундук Командира' : 'Сундук матки';
+    const title = count === 1 ? 'Сундук Командира' : count === 2 ? 'Сундук матки' : 'Сундук Разрушителя';
     const panel = this.showMenu(title, 'Награды получены', 'Продолжить', () => {
       this.upgradeOpen = false;
       this.removeOverlay();

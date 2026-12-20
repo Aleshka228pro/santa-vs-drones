@@ -85,13 +85,15 @@ export class Coins {
 
   get available(): boolean { return this.total > 0; }
 
-  dropBossLoot(x: number, y: number, xp: number): void {
-    // Пять монет и жетон лежат кольцом вокруг сундука.
-    const count = BOSS_GOLD_COUNT + 1;
+  dropBossLoot(x: number, y: number, xp: number, goldCount = BOSS_GOLD_COUNT): void {
+    // Большую награду раскладываем двумя кольцами вокруг сундука.
+    const count = goldCount + 1;
     for (let i = 0; i < count; i++) {
-      const angle = i * 2 * Math.PI / count - Math.PI / 2;
-      const px = x + Math.cos(angle) * CHEST_OFFSET;
-      const py = y + Math.sin(angle) * CHEST_OFFSET;
+      const inner = Math.min(8, count);
+      const angle = i * 2 * Math.PI / (i < inner ? inner : count - inner) - Math.PI / 2;
+      const offset = i < inner ? CHEST_OFFSET : CHEST_OFFSET + 38;
+      const px = x + Math.cos(angle) * offset;
+      const py = y + Math.sin(angle) * offset;
       if (i === 0) this.addPickup(px, py, xp, XP_FRAME);
       else this.drop(px, py, GOLD_VALUE);
     }

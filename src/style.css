@@ -218,6 +218,7 @@ body { overflow: hidden; }
   white-space: nowrap;
 }
 .boss-bar.queen { --accent: #ff76be; }
+.boss-bar.destroyer { --accent: #ff9b42; grid-template-columns: auto minmax(0, 1fr) auto; }
 .boss-bar span { color: white; text-align: right; }
 .boss-bar progress {
   appearance: none;

@@ -1,20 +1,26 @@
 import Phaser from 'phaser';
 import { GAME_BALANCE } from '../balance';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
+import type { Attack } from './attacks';
 
 const fastStats = { radius: 18, mass: 0.7, speed: 2.7, hp: 5 };
 const types = {
   normal:    { texture: 'drone',           size: 54,   radius: 18,   mass: 1,   speed: 1,   hp: 10,  xp: 1 },
   fast:      { texture: 'drone-fast',      size: 70.2, ...fastStats, xp: 3 },
   heavy:     { texture: 'drone-heavy',     size: 86.4, radius: 28.8, mass: 3,   speed: 1,   hp: 25,  xp: 3 },
+  sniper:    { texture: 'drone-sniper',    size: 76,   radius: 25,   mass: 2,   speed: 0.9, hp: 15,  xp: 10 },
+  rammer:    { texture: 'drone-destroyer', size: 76,   radius: 25,   mass: 3,   speed: 0.8, hp: 30,  xp: 10 },
   commander: { texture: 'drone-commander', size: 144,  radius: 46,   mass: 10,  speed: 1,   hp: 700, xp: 100 },
   queen:     { texture: 'drone-queen',     size: 160,  radius: 54,   mass: 12,  speed: 0.6, hp: 1000, xp: 200 },
+  destroyer: { texture: 'drone-destroyer', size: 224,  radius: 76,   mass: 18,  speed: 0.7, hp: 2000, xp: 300 },
   mini:      { texture: 'drone-mini',      size: 44,   radius: 14,   mass: 0.6, speed: 1,   hp: 9,   xp: 0 },
   fastMini:  { texture: 'drone-mini',      size: 54,   ...fastStats, xp: 0 },
 } as const;
 export type DroneKind = keyof typeof types;
 const COMMANDER_RAGE_HP = types.commander.hp - 400;
 export const QUEEN_RAGE_HP = types.queen.hp / 2;
+export const DESTROYER_DOUBLE_HP = types.destroyer.hp * 0.6;
+export const DESTROYER_RAGE_HP = types.destroyer.hp * 0.3;
 const COMMANDER_RAGE_SPEED = 1.2;
 const SPACING = 2;
 const MAX_STEP_SECONDS = 1 / 120;
@@ -34,6 +40,7 @@ export type Drone = {
   xpReward: number;
   mass: number;
   spacingRadius: number;
+  attack?: Attack;
 };
 
 export function preloadDrones(scene: Phaser.Scene): void {
@@ -46,11 +53,11 @@ function isFast(kind: DroneKind): boolean {
 }
 
 export function isReinforcement(drone: Drone): boolean {
-  return drone.kind === 'mini' || drone.kind === 'fastMini';
+  return drone.kind === 'mini' || drone.kind === 'fastMini' || drone.kind === 'rammer';
 }
 
 export function isBoss(drone: Drone): boolean {
-  return drone.kind === 'commander' || drone.kind === 'queen';
+  return drone.kind === 'commander' || drone.kind === 'queen' || drone.kind === 'destroyer';
 }
 
 export function spawnDrone(
@@ -110,6 +117,9 @@ export function damageDrone(drone: Drone, damage: number): boolean {
   if (drone.kind === 'commander' && previous > COMMANDER_RAGE_HP && drone.health <= COMMANDER_RAGE_HP) {
     drone.speed *= COMMANDER_RAGE_SPEED;
   }
+  if (drone.kind === 'destroyer' && previous > DESTROYER_RAGE_HP && drone.health <= DESTROYER_RAGE_HP) {
+    drone.speed *= 1.3;
+  }
   return drone.health === 0;
 }
 
@@ -127,7 +137,12 @@ export function moveDrones(drones: Drone[], player: Phaser.GameObjects.Image, se
   const dt = seconds / steps;
   const softness = 1 - Math.exp(-SEPARATION_RATE * dt);
   for (let step = 0; step < steps; step++) {
-    for (const { view, speed } of drones) {
+    for (const { view, speed, attack } of drones) {
+      if (attack) {
+        view.x += attack.vx * dt;
+        view.y += attack.vy * dt;
+        continue;
+      }
       const dx = player.x - view.x;
       const dy = player.y - view.y;
       if (step === 0 && dx !== 0) view.setFlipX(dx > 0);
@@ -188,7 +203,9 @@ function separateDrones(drones: Drone[], player: Phaser.GameObjects.Image, softn
 function separatePair(
   a: Drone, b: Drone, nx: number, ny: number, push: number, player: Phaser.GameObjects.Image, dt: number,
 ): void {
-  const moveA = push * b.mass / (a.mass + b.mass);
+  // Толпа не должна сдвигать предупреждение или отклонять дрон от линии рывка.
+  if (a.attack?.locked && b.attack?.locked) return;
+  const moveA = a.attack?.locked ? 0 : b.attack?.locked ? push : push * b.mass / (a.mass + b.mass);
   const moveB = push - moveA;
   a.view.x += nx * moveA;
   a.view.y += ny * moveA;

@@ -1,10 +1,14 @@
 import Phaser from 'phaser';
-import { addDrone, QUEEN_RAGE_HP, spawnDrone, type Drone } from './drones';
+import { addDrone, DESTROYER_DOUBLE_HP, QUEEN_RAGE_HP, spawnDrone, type Drone } from './drones';
 import { PLAYER_RADIUS } from '../world';
 import type { GameAudio } from '../GameAudio';
 
 const COMMANDER_START_MS = 180_000;
 const QUEEN_DELAY_MS = 60_000;
+const DESTROYER_START_MS = 660_000;
+const RAMMER_INTERVAL_MS = 10_000;
+const RAMMER_LIMIT = 6;
+const bossNames = { commander: 'Командир', queen: 'Дрон-матка', destroyer: 'Разрушитель' };
 const RELEASE_INTERVAL_MS = 5_000;
 const RELEASE_COUNT = 4;
 const MAX_RELEASES = 4;
@@ -14,6 +18,8 @@ const CHEST_REACH = PLAYER_RADIUS + 22;
 export class Bosses {
   private commanderSpawned = false;
   private queenAt = Infinity;
+  private destroyerSpawned = false;
+  private rammerAt = Infinity;
   private queen?: Drone;
   private releaseAt = Infinity;
   private readonly chests: { view: Phaser.GameObjects.Image; upgrades: number }[] = [];
@@ -39,6 +45,19 @@ export class Bosses {
       this.release(player.scene, drones, now, this.queen);
       this.releaseAt += RELEASE_INTERVAL_MS;
     }
+    if (!this.destroyerSpawned && now >= DESTROYER_START_MS) {
+      this.spawn(player, drones, now, 'destroyer');
+      this.destroyerSpawned = true;
+    }
+    if (now >= this.rammerAt) {
+      const active = drones.filter(d => d.kind === 'rammer');
+      for (const old of active.slice(0, Math.max(0, active.length + 2 - RAMMER_LIMIT))) {
+        old.view.destroy();
+        drones.splice(drones.indexOf(old), 1);
+      }
+      for (let i = 0; i < 2; i++) spawnDrone(player, drones, now, 'rammer');
+      this.rammerAt = now + RAMMER_INTERVAL_MS;
+    }
   }
 
   onHit(drone: Drone, now: number): void {
@@ -46,6 +65,9 @@ export class Bosses {
     if (!display) return;
     const { row, bar, value } = display;
     if (drone.health > 0) {
+      if (drone.kind === 'destroyer' && drone.health <= DESTROYER_DOUBLE_HP && this.rammerAt === Infinity) {
+        this.rammerAt = now;
+      }
       bar.value = drone.health;
       value.textContent = `${Math.ceil(drone.health)} / ${bar.max}`;
       return;
@@ -55,13 +77,15 @@ export class Bosses {
     this.bars.delete(drone);
     const { scene, x, y } = drone.view;
     const view = scene.add.image(x, y, 'chest').setDisplaySize(CHEST_SIZE, CHEST_SIZE).setDepth(2);
-    this.chests.push({ view, upgrades: drone.kind === 'commander' ? 1 : 2 });
+    this.chests.push({ view, upgrades: drone.kind === 'commander' ? 1 : drone.kind === 'queen' ? 2 : 3 });
     if (drone.kind === 'commander') {
       this.commanderDefeated = true;
       this.queenAt = now + QUEEN_DELAY_MS;
-    } else {
+    } else if (drone.kind === 'queen') {
       this.queen = undefined;
       this.queenDefeatedAt = now;
+    } else {
+      this.rammerAt = Infinity;
     }
   }
 
@@ -76,12 +100,12 @@ export class Bosses {
     return 0;
   }
 
-  private spawn(player: Phaser.GameObjects.Image, drones: Drone[], now: number, kind: 'commander' | 'queen'): Drone {
+  private spawn(player: Phaser.GameObjects.Image, drones: Drone[], now: number, kind: keyof typeof bossNames): Drone {
     const drone = spawnDrone(player, drones, now, kind);
     this.audio.effect('warning');
     const row = document.createElement('label');
     row.className = `boss-bar ${kind}`;
-    const name = kind === 'commander' ? 'Командир' : 'Дрон-матка';
+    const name = bossNames[kind];
     const bar = document.createElement('progress');
     bar.max = drone.health;
     bar.value = drone.health;
