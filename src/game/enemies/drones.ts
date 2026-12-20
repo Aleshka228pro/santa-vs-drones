@@ -12,7 +12,7 @@ const types = {
   rammer:    { texture: 'drone-destroyer', size: 76,   radius: 25,   mass: 3,   speed: 0.8, hp: 30,  xp: 10 },
   commander: { texture: 'drone-commander', size: 144,  radius: 46,   mass: 10,  speed: 1,   hp: 700, xp: 100 },
   queen:     { texture: 'drone-queen',     size: 160,  radius: 54,   mass: 12,  speed: 0.6, hp: 1000, xp: 200 },
-  destroyer: { texture: 'drone-destroyer', size: 224,  radius: 76,   mass: 18,  speed: 0.7, hp: 2000, xp: 300 },
+  destroyer: { texture: 'drone-destroyer', size: 224,  radius: 76,   mass: 18,  speed: 0.7, hp: 3000, xp: 300 },
   mini:      { texture: 'drone-mini',      size: 44,   radius: 14,   mass: 0.6, speed: 1,   hp: 9,   xp: 0 },
   fastMini:  { texture: 'drone-mini',      size: 54,   ...fastStats, xp: 0 },
 } as const;

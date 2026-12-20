@@ -372,7 +372,8 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.spawnTimer <= 0) {
       const waveSize = this.survivedMs >= EXTRA_DRONE_AFTER_MS ? 2 : 1;
-      for (let i = 0; i < Math.min(free, waveSize); i++) spawnDrone(this.player, this.drones, this.survivedMs);
+      const kind = this.bosses.destroyerDefeated ? 'heavy' : 'normal';
+      for (let i = 0; i < Math.min(free, waveSize); i++) spawnDrone(this.player, this.drones, this.survivedMs, kind);
       this.spawnTimer += Math.max(MIN_SPAWN_INTERVAL_MS,
         GAME_BALANCE.normalDroneSpawnIntervalMs - this.survivedMs / SPAWN_ACCELERATION);
     }
@@ -814,13 +815,11 @@ export class GameScene extends Phaser.Scene {
     panel.classList.add('chest-panel');
     const list = document.createElement('div');
     list.className = 'chest-loot';
+    const owned = this.ownedUpgrades();
     const awarded = new Set<Choice>();
     for (let i = 0; i < count; i++) {
       // Пересчитываем после каждого приза, чтобы не превысить максимальный уровень.
-      const available = this.availableUpgrades();
-      const owned = this.ownedUpgrades();
-      const equipped = available.filter(id => owned.has(id));
-      const pool = equipped.length ? equipped : available;
+      const pool = this.availableUpgrades().filter(id => owned.has(id));
       const distinct = pool.filter(id => !awarded.has(id));
       const row = document.createElement('div');
       if (pool.length) {

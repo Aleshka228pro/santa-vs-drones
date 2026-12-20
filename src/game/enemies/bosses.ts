@@ -25,6 +25,7 @@ export class Bosses {
   private readonly chests: { view: Phaser.GameObjects.Image; upgrades: number }[] = [];
   private readonly bars = new Map<Drone, { row: HTMLElement; bar: HTMLProgressElement; value: HTMLElement }>();
   commanderDefeated = false;
+  destroyerDefeated = false;
   queenDefeatedAt = Infinity;
 
   constructor(private readonly hud: HTMLElement, private readonly audio: GameAudio) {
@@ -84,7 +85,8 @@ export class Bosses {
     } else if (drone.kind === 'queen') {
       this.queen = undefined;
       this.queenDefeatedAt = now;
-    } else {
+    } else if (drone.kind === 'destroyer') {
+      this.destroyerDefeated = true;
       this.rammerAt = Infinity;
     }
   }

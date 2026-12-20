@@ -156,9 +156,14 @@ export class EnemyAttacks {
         hit ||= contact;
         continue;
       }
-      g.lineStyle(6, 0xff8c16, 0.75).lineBetween(x - dx * 24, y - dy * 24, x, y);
-      g.fillStyle(0xffb000).fillCircle(x, y, SHOT_RADIUS);
-      g.fillStyle(0xfffee1).fillCircle(x, y, 5);
+      // Обводка отделяет снаряд от монет, светлый центр виден на тёмном поле.
+      const tailX = x - dx * 32, tailY = y - dy * 32;
+      g.lineStyle(11, 0x210b24, 0.9).lineBetween(tailX, tailY, x, y);
+      g.lineStyle(7, 0xff2548).lineBetween(tailX, tailY, x, y);
+      g.lineStyle(3, 0xffefab).lineBetween(x - dx * 22, y - dy * 22, x, y);
+      g.fillStyle(0x210b24).fillCircle(x, y, SHOT_RADIUS + 3);
+      g.fillStyle(0xff2548).fillCircle(x, y, SHOT_RADIUS + 1);
+      g.fillStyle(0xffffff).fillCircle(x, y, 5);
     }
     return hit;
   }
