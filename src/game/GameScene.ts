@@ -45,6 +45,9 @@ const SANTA_SPRITE_WIDTH = 96;
 const SANTA_SPRITE_HEIGHT = 96;
 const REWARD_COINS = 20;
 const SKY_TILE_SIZE = 600;
+const MOBILE_SHORT_SIDE = 600;
+const MOBILE_MIN_ZOOM = 0.6;
+const MOBILE_MAX_ZOOM = 0.8;
 type Choice = WeaponId | BonusId;
 const CHOICE_LIMIT = 3;
 
@@ -225,9 +228,11 @@ export class GameScene extends Phaser.Scene {
     this.bindHud();
     this.refreshHud();
     this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-    this.cameras.main.centerOn(this.player.x, this.player.y);
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
+    this.adjustCamera();
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.adjustCamera, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off(Phaser.Scale.Events.RESIZE, this.adjustCamera, this);
       this.removeOverlay();
       this.touchControls.destroy();
     });
@@ -258,6 +263,17 @@ export class GameScene extends Phaser.Scene {
     else this.mainMenu.open(this.bestScore);
   }
 
+  private adjustCamera(): void {
+    const camera = this.cameras.main;
+    const shortSide = Math.min(camera.width, camera.height);
+    const zoom = window.matchMedia('(pointer: coarse)').matches
+      ? Phaser.Math.Clamp(shortSide / MOBILE_SHORT_SIDE, MOBILE_MIN_ZOOM, MOBILE_MAX_ZOOM)
+      : 1;
+    camera.setZoom(zoom).centerOn(this.player.x, this.player.y);
+    // Первой волне и волнам сразу после поворота нужен актуальный worldView.
+    camera.preRender();
+  }
+
   update(_time: number, delta: number): void {
     const pausePressed = this.pauseKey ? Phaser.Input.Keyboard.JustDown(this.pauseKey) : false;
     if (!this.started || this.gameOver) return;
@@ -273,7 +289,7 @@ export class GameScene extends Phaser.Scene {
     this.hitEffects.advance(step);
     this.movePlayer(step / 1000);
     this.buffs.advance(this, this.survivedMs, step, this.player, this.health, this.stats.maxHealth);
-    this.bosses.advance(this, this.drones, this.survivedMs);
+    this.bosses.advance(this.player, this.drones, this.survivedMs);
     this.advanceWaves(step);
     const rate = this.fireRate();
     this.giftLauncher.tryFire(this, step, this.player, this.drones, rate);
@@ -304,7 +320,7 @@ export class GameScene extends Phaser.Scene {
 
   private advanceWaves(step: number): void {
     if (this.initialWavePending) {
-      for (let side = 0; side < INITIAL_DRONES; side++) spawnDrone(this, this.drones, this.survivedMs, side);
+      for (let side = 0; side < INITIAL_DRONES; side++) spawnDrone(this.player, this.drones, this.survivedMs, 'normal', side);
       this.initialWavePending = false;
     }
     const boosted = this.bosses.commanderDefeated;
@@ -325,18 +341,18 @@ export class GameScene extends Phaser.Scene {
     }
     // Если поле заполнено, особые дроны ждут первого свободного места.
     if (this.heavyDroneSpawnTimer <= 0 && free > 0) {
-      spawnDrone(this, this.drones, this.survivedMs, undefined, 'heavy');
+      spawnDrone(this.player, this.drones, this.survivedMs, 'heavy');
       this.heavyDroneSpawnTimer = Phaser.Math.Between(HEAVY_DRONE_MIN_INTERVAL_MS, HEAVY_DRONE_MAX_INTERVAL_MS);
       free--;
     }
     if (this.fastDroneSpawnTimer <= 0 && free > 0) {
-      spawnDrone(this, this.drones, this.survivedMs, undefined, 'fast');
+      spawnDrone(this.player, this.drones, this.survivedMs, 'fast');
       this.fastDroneSpawnTimer = fastDroneIntervalMs(this.survivedMs);
       free--;
     }
     if (this.spawnTimer <= 0) {
       const waveSize = this.survivedMs >= EXTRA_DRONE_AFTER_MS ? 2 : 1;
-      for (let i = 0; i < Math.min(free, waveSize); i++) spawnDrone(this, this.drones, this.survivedMs);
+      for (let i = 0; i < Math.min(free, waveSize); i++) spawnDrone(this.player, this.drones, this.survivedMs);
       this.spawnTimer += Math.max(MIN_SPAWN_INTERVAL_MS,
         GAME_BALANCE.normalDroneSpawnIntervalMs - this.survivedMs / SPAWN_ACCELERATION);
     }

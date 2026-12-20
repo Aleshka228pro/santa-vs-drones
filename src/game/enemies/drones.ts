@@ -22,6 +22,8 @@ const SEPARATION_RATE = 90;
 const MIN_SPACING = 0.94;
 const RETRY_RATIO = 0.76;
 const MAX_PASSES = 4;
+const MIN_SPAWN_DISTANCE = 220;
+const FAST_SPAWN_DISTANCE = 320;
 
 export type Drone = {
   view: Phaser.GameObjects.Image;
@@ -52,15 +54,36 @@ export function isBoss(drone: Drone): boolean {
 }
 
 export function spawnDrone(
-  scene: Phaser.Scene, drones: Drone[], survivedMs: number, side = Phaser.Math.Between(0, 3),
-  kind: DroneKind = 'normal',
+  player: Phaser.GameObjects.Image, drones: Drone[], survivedMs: number,
+  kind: DroneKind = 'normal', preferredSide?: number,
 ): Drone {
-  const viewBounds = scene.cameras.main.worldView;
+  const scene = player.scene;
+  const view = scene.cameras.main.worldView;
   const margin = Math.max(35, types[kind].size / 2);
-  const x = side === 0 ? viewBounds.left - margin : side === 1 ? viewBounds.right + margin :
-    Phaser.Math.Between(viewBounds.left + 30, viewBounds.right - 30);
-  const y = side === 2 ? viewBounds.top - margin : side === 3 ? viewBounds.bottom + margin :
-    Phaser.Math.Between(viewBounds.top + 30, viewBounds.bottom - 30);
+  const distance = isFast(kind) ? FAST_SPAWN_DISTANCE : MIN_SPAWN_DISTANCE;
+  // Слева, справа, сверху и снизу ищем место за экраном с запасом до игрока.
+  const left = Math.min(view.left - margin, player.x - distance);
+  const right = Math.max(view.right + margin, player.x + distance);
+  const top = Math.min(view.top - margin, player.y - distance);
+  const bottom = Math.max(view.bottom + margin, player.y + distance);
+  const sides: number[] = [];
+  if (left >= margin) sides.push(0);
+  if (right <= WORLD_WIDTH - margin) sides.push(1);
+  if (top >= margin) sides.push(2);
+  if (bottom <= WORLD_HEIGHT - margin) sides.push(3);
+
+  // Если видна почти вся карта, выбираем дальний от игрока край.
+  if (!sides.length) {
+    const x = player.x < WORLD_WIDTH / 2 ? WORLD_WIDTH - margin : margin;
+    return addDrone(scene, drones, survivedMs, kind, x, Phaser.Math.FloatBetween(margin, WORLD_HEIGHT - margin));
+  }
+
+  const side = preferredSide !== undefined && sides.includes(preferredSide)
+    ? preferredSide : Phaser.Utils.Array.GetRandom(sides);
+  const x = side === 0 ? left : side === 1 ? right :
+    Phaser.Math.FloatBetween(Math.max(view.left, 0) + margin, Math.min(view.right, WORLD_WIDTH) - margin);
+  const y = side === 2 ? top : side === 3 ? bottom :
+    Phaser.Math.FloatBetween(Math.max(view.top, 0) + margin, Math.min(view.bottom, WORLD_HEIGHT) - margin);
   return addDrone(scene, drones, survivedMs, kind, x, y);
 }
 

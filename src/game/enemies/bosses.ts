@@ -1,13 +1,12 @@
 import Phaser from 'phaser';
 import { addDrone, QUEEN_RAGE_HP, spawnDrone, type Drone } from './drones';
-import { PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from '../world';
+import { PLAYER_RADIUS } from '../world';
 
 const COMMANDER_START_MS = 180_000;
 const QUEEN_DELAY_MS = 60_000;
 const RELEASE_INTERVAL_MS = 5_000;
 const RELEASE_COUNT = 4;
 const MAX_RELEASES = 4;
-const BOSS_MARGIN = 80;
 const CHEST_SIZE = 58;
 const CHEST_REACH = PLAYER_RADIUS + 22;
 
@@ -25,18 +24,18 @@ export class Bosses {
     hud.replaceChildren();
   }
 
-  advance(scene: Phaser.Scene, drones: Drone[], now: number): void {
+  advance(player: Phaser.GameObjects.Image, drones: Drone[], now: number): void {
     if (!this.commanderSpawned && now >= COMMANDER_START_MS) {
-      this.spawn(scene, drones, now, 'commander');
+      this.spawn(player, drones, now, 'commander');
       this.commanderSpawned = true;
     }
     if (now >= this.queenAt) {
-      this.queen = this.spawn(scene, drones, now, 'queen');
+      this.queen = this.spawn(player, drones, now, 'queen');
       this.queenAt = Infinity;
       this.releaseAt = now + RELEASE_INTERVAL_MS;
     }
     if (this.queen && now >= this.releaseAt) {
-      this.release(scene, drones, now, this.queen);
+      this.release(player.scene, drones, now, this.queen);
       this.releaseAt += RELEASE_INTERVAL_MS;
     }
   }
@@ -75,13 +74,8 @@ export class Bosses {
     return 0;
   }
 
-  private spawn(scene: Phaser.Scene, drones: Drone[], now: number, kind: 'commander' | 'queen'): Drone {
-    // У границы карты выбираем сторону, где босс может появиться за пределами экрана.
-    const view = scene.cameras.main.worldView;
-    const space = [view.left, WORLD_WIDTH - view.right, view.top, WORLD_HEIGHT - view.bottom];
-    const sides = [0, 1, 2, 3].filter(side => space[side] >= BOSS_MARGIN * 2);
-    const side = sides.length ? Phaser.Utils.Array.GetRandom(sides) : space.indexOf(Math.max(...space));
-    const drone = spawnDrone(scene, drones, now, side, kind);
+  private spawn(player: Phaser.GameObjects.Image, drones: Drone[], now: number, kind: 'commander' | 'queen'): Drone {
+    const drone = spawnDrone(player, drones, now, kind);
     const row = document.createElement('label');
     row.className = `boss-bar ${kind}`;
     const name = kind === 'commander' ? 'Командир' : 'Дрон-матка';
