@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DESTROYER_DOUBLE_HP, DESTROYER_RAGE_HP, spawnDrone, type Drone } from './drones';
-import { PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from '../world';
+import { PLAYER_HIT_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 
 const SNIPER_START = 510_000; // 08:30
 const SNIPER_LIMIT = 10;
@@ -149,7 +149,7 @@ export class EnemyAttacks {
       // Проверяем весь путь за кадр, чтобы быстрый снаряд не проскочил сквозь сани.
       const px = player.x - shot.x, py = player.y - shot.y;
       const along = Phaser.Math.Clamp(px * shot.dx + py * shot.dy, 0, travel);
-      const contact = (px - shot.dx * along) ** 2 + (py - shot.dy * along) ** 2 <= (PLAYER_RADIUS + SHOT_RADIUS) ** 2;
+      const contact = (px - shot.dx * along) ** 2 + (py - shot.dy * along) ** 2 <= (PLAYER_HIT_RADIUS + SHOT_RADIUS) ** 2;
       shot.x += shot.dx * travel;
       shot.y += shot.dy * travel;
       shot.remaining -= travel;

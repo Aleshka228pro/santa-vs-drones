@@ -14,6 +14,10 @@ const MARGIN = VIEW_STEP + MAX_RADIUS + 8;
 const STACK = 8;
 const STACK_COLUMNS = Math.ceil(WORLD_WIDTH / STACK);
 const PICKUP_BASE = PLAYER_RADIUS + 3;
+const COIN_PICKUP_SCALE = 1.5;
+const PICKUP_RADII = RADII.map((radius, frame) =>
+  (PICKUP_BASE + radius) * (frame === XP_FRAME ? 1 : COIN_PICKUP_SCALE));
+const MAX_PICKUP_RADIUS = Math.max(...PICKUP_RADII);
 const ATLAS = 'coin-sizes';
 type Coin = { x: number; y: number; xp: number; frame: number };
 export type PickupReward = { xp: number; coins: number };
@@ -133,13 +137,13 @@ export class Coins {
 
   collect(x: number, y: number, pickup: number, needed: number): PickupReward | undefined {
     if (!this.total) return;
-    const reach = (PICKUP_BASE + MAX_RADIUS) * pickup;
+    const reach = MAX_PICKUP_RADIUS * pickup;
     let xp = 0;
     let coins = 0;
     for (const cell of this.cellsIn(x - reach, y - reach, x + reach, y + reach)) {
       for (let i = cell.length - 1; i >= 0; i--) {
         const coin = cell[i];
-        const radius = (PICKUP_BASE + RADII[coin.frame]) * pickup;
+        const radius = PICKUP_RADII[coin.frame] * pickup;
         if ((x - coin.x) ** 2 + (y - coin.y) ** 2 > radius ** 2) continue;
         cell.splice(i, 1);
         this.dirty = true;

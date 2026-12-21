@@ -18,7 +18,7 @@ import { Snowflake, snowflakeDamage, SNOWFLAKE_MAX_LEVEL } from './weapons/snowf
 import { MainMenu } from './MainMenu';
 import { GameAudio } from './GameAudio';
 import { Progress } from './progress';
-import { PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from './world';
+import { PLAYER_HIT_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from './world';
 
 const HIT_COOLDOWN_MS = 1000;
 const FIRST_LEVEL_XP = 5;
@@ -747,7 +747,7 @@ export class GameScene extends Phaser.Scene {
     let damage = shotHit ? this.stats.hitDamage : 0;
     for (let i = this.drones.length - 1; i >= 0; i--) {
       const drone = this.drones[i];
-      if (Phaser.Math.Distance.Between(this.player.x, this.player.y, drone.view.x, drone.view.y) > PLAYER_RADIUS + drone.radius) continue;
+      if (Phaser.Math.Distance.Between(this.player.x, this.player.y, drone.view.x, drone.view.y) > PLAYER_HIT_RADIUS + drone.radius) continue;
       const ram = drone.kind === 'destroyer' || drone.kind === 'rammer';
       damage = this.stats.hitDamage + (ram ? 5 : 0);
       if (!isBoss(drone)) {
