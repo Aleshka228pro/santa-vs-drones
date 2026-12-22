@@ -5,7 +5,8 @@ const FIRST_BUFF_SPAWN_MS = 6000;
 const MIN_BUFF_SPAWN_INTERVAL_MS = 8000;
 const MAX_BUFF_SPAWN_INTERVAL_MS = 12000;
 const BUFF_LIFETIME_MS = 12000;
-const MAX_ACTIVE_BUFFS = 2;
+const MAX_RANDOM_BUFFS = 2;
+const BOSS_HEAL_OFFSET = 136;
 const BUFF_RADIUS = 20;
 const BUFF_SPAWN_MARGIN = 50;
 const SHIELD_DURATION_MS = 10000;
@@ -20,7 +21,7 @@ export const buffInfo = {
   rapid: { name: 'Скорострельность', size: 62, detail: `+50% к скорострельности на ${RAPID_FIRE_DURATION_MS / 1000} с` },
   magnet: { name: 'Магнит', size: 62, detail: 'Собрать все монеты и жетоны опыта' },
 };
-type Buff = { view: Phaser.GameObjects.Image; type: BuffType; expiresAtMs: number };
+type Buff = { view: Phaser.GameObjects.Image; type: BuffType; expiresAtMs: number; fromBoss: boolean };
 
 export class Buffs {
   private pickups: Buff[] = [];
@@ -36,7 +37,8 @@ export class Buffs {
   advance(scene: Phaser.Scene, elapsedMs: number, deltaMs: number, player: Phaser.GameObjects.Image, health: number, maxHealth: number): void {
     this.spawnTimer -= deltaMs;
     if (this.spawnTimer <= 0) {
-      if (this.pickups.length < MAX_ACTIVE_BUFFS) this.spawn(scene, elapsedMs, player, health, maxHealth);
+      const randomCount = this.pickups.filter(buff => !buff.fromBoss).length;
+      if (randomCount < MAX_RANDOM_BUFFS) this.spawn(scene, elapsedMs, player, health, maxHealth);
       this.spawnTimer = Phaser.Math.Between(MIN_BUFF_SPAWN_INTERVAL_MS, MAX_BUFF_SPAWN_INTERVAL_MS);
     }
   }
@@ -126,9 +128,22 @@ export class Buffs {
       if (Phaser.Math.Distance.Between(x, y, player.x, player.y) >= 90) break;
     }
 
+    this.addPickup(scene, elapsedMs, type, x, y, false);
+  }
+
+  dropBossHeal(scene: Phaser.Scene, elapsedMs: number, x: number, y: number): void {
+    // За внешним кольцом монет, со стороны центра карты.
+    const offset = x < WORLD_WIDTH / 2 ? BOSS_HEAL_OFFSET : -BOSS_HEAL_OFFSET;
+    const inset = buffInfo.heal.size / 2;
+    const px = Phaser.Math.Clamp(x + offset, inset, WORLD_WIDTH - inset);
+    const py = Phaser.Math.Clamp(y, inset, WORLD_HEIGHT - inset);
+    this.addPickup(scene, elapsedMs, 'heal', px, py, true);
+  }
+
+  private addPickup(scene: Phaser.Scene, elapsedMs: number, type: BuffType, x: number, y: number, fromBoss: boolean): void {
     // Размер учитывает прозрачные поля PNG. Радиус подбора общий для всех усилений.
     const size = buffInfo[type].size;
     const view = scene.add.image(x, y, `buff-${type}`).setDisplaySize(size, size).setDepth(4);
-    this.pickups.push({ view, type, expiresAtMs: elapsedMs + BUFF_LIFETIME_MS });
+    this.pickups.push({ view, type, expiresAtMs: elapsedMs + BUFF_LIFETIME_MS, fromBoss });
   }
 }

@@ -3,7 +3,7 @@ import { GAME_BALANCE } from '../balance';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 import type { Attack } from './attacks';
 
-const fastStats = { radius: 18, mass: 0.7, speed: 2.565, hp: 5 };
+const fastStats = { radius: 18, mass: 0.7, speed: 2.43675, hp: 5 };
 const types = {
   normal:    { texture: 'drone',           size: 54,   radius: 18,   mass: 1,   speed: 1,   hp: 10,  xp: 1 },
   fast:      { texture: 'drone-fast',      size: 70.2, ...fastStats, xp: 3 },

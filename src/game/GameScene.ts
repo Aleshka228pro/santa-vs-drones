@@ -32,13 +32,12 @@ const AFTER_COMMANDER_RATE = 1.2;
 const AFTER_COMMANDER_HEAVY_RATE = 2;
 const MIN_SPAWN_INTERVAL_MS = 450;
 const SPAWN_ACCELERATION = 220;
-const EXTRA_DRONE_AFTER_MS = 75_000;
+const EXTRA_DRONE_AFTER_MS = 90_000;
 const FAST_DRONE_START_MS = 30_000;
 const FAST_DRONE_MID_MS = 90_000;
 const FAST_DRONE_FULL_RATE_MS = 180_000;
 const HEAVY_DRONE_START_MS = 90_000;
-const HEAVY_DRONE_RUSH_MS = 160_000;
-const HEAVY_DRONE_SECOND_RUSH_MS = 420_000;
+const HEAVY_DRONE_RUSH_MS = 420_000;
 const HEAVY_FINAL_RUSH_MS = 570_000;
 const HEAVY_AFTER_QUEEN_MS = 40_000;
 const HEAVY_FINAL_RATE = 3;
@@ -54,11 +53,10 @@ const MOBILE_MAX_ZOOM = 0.8;
 type Choice = WeaponId | BonusId;
 const CHOICE_LIMIT = 3;
 
-// В 2:40 темп ×2, в 7:00 ×4. Учитываем только часть кадра после каждого порога.
+// В 7:00 темп удваивается независимо от победы над Командиром.
 function heavySpawnTime(elapsedMs: number, step: number): number {
   const rush = Phaser.Math.Clamp(elapsedMs - HEAVY_DRONE_RUSH_MS, 0, step);
-  const secondRush = Phaser.Math.Clamp(elapsedMs - HEAVY_DRONE_SECOND_RUSH_MS, 0, step);
-  return step + rush + 2 * secondRush;
+  return step + rush;
 }
 
 function fastDroneIntervalMs(elapsedMs: number): number {
@@ -781,8 +779,10 @@ export class GameScene extends Phaser.Scene {
     drone.view.destroy();
     this.drones.splice(index, 1);
     this.score++;
-    if (isBoss(drone)) this.coins.dropBossLoot(x, y, drone.xpReward, drone.kind === 'destroyer' ? 20 : undefined);
-    else if (drone.xpReward > 0) this.coins.drop(x, y, drone.xpReward);
+    if (isBoss(drone)) {
+      this.coins.dropBossLoot(x, y, drone.xpReward, drone.kind === 'destroyer' ? 20 : undefined);
+      this.buffs.dropBossHeal(this, this.survivedMs, x, y);
+    } else if (drone.xpReward > 0) this.coins.drop(x, y, drone.xpReward);
     return true;
   };
 
