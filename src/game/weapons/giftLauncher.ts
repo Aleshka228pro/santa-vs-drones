@@ -6,7 +6,7 @@ import { WORLD_HEIGHT, WORLD_WIDTH } from '../world';
 const GIFT_SPEED = 504;
 const GIFT_DAMAGE = 10;
 const GIFT_LAUNCHER_BASE_DELAY_MS = 1100 / (0.9 * 1.05);
-export const GIFT_RATE_PERCENT = 5;
+export const GIFT_RATE_PERCENT = 6;
 const GIFT_LAUNCHER_RATE_PER_LEVEL = 1 + GIFT_RATE_PERCENT / 100;
 export const GIFT_LAUNCHER_MAX_LEVEL = 10;
 export const GIFT_LAUNCHER_RICOCHET_LEVEL = 6;

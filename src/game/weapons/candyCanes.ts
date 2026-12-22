@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { GAME_BALANCE } from '../balance';
 import type { Drone } from '../enemies/drones';
 import type { DroneHit } from '../hitEffects';
 
@@ -12,9 +13,11 @@ const RECHARGE_MS = 5000;
 const MIN_RECHARGE_MS = 3000;
 const WARNING_MS = 1000;
 const FULL_TURN = 2 * Math.PI;
+const baseRechargeSeconds = (RECHARGE_MS / GAME_BALANCE.baseFireRate / 1000)
+  .toLocaleString('ru-RU', { maximumFractionDigits: 2 });
 
 const upgrades = [
-  `Вращаются ${ACTIVE_MS / 1000} с · перезарядка ${RECHARGE_MS / 1000} с · урон ${BASE_DAMAGE.toLocaleString('ru-RU')}`,
+  `Вращаются ${ACTIVE_MS / 1000} с · базовая перезарядка ${baseRechargeSeconds} с · урон ${BASE_DAMAGE.toLocaleString('ru-RU')}`,
   '+1 леденец',
   '+10% к скорости вращения',
   '+1 леденец · +1 с к длительности',

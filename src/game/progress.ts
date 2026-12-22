@@ -77,7 +77,7 @@ export class Progress {
       maxHealth: MAX_HEALTH + bonus('health'),
       hitDamage: DRONE_DAMAGE - bonus('armor'),
       damage: 1 + bonus('damage') / 100,
-      fireRate: 1 + bonus('fireRate') / 100,
+      fireRate: GAME_BALANCE.baseFireRate * (1 + bonus('fireRate') / 100),
       speed: GAME_BALANCE.playerSpeed * (1 + bonus('speed') / 100),
       pickup: 1 + bonus('pickup') / 100,
       regen: bonus('regen'),
