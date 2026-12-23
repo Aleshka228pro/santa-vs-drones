@@ -21,6 +21,10 @@ import { Progress } from './progress';
 import { PLAYER_HIT_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from './world';
 
 const HIT_COOLDOWN_MS = 1000;
+const MAX_STEP_MS = 25;
+const MAX_FRAME_MS = 550;
+const CAMERA_FOLLOW = 0.12;
+const HINT_KEY = 'santa-vs-drones-controls-seen';
 const FIRST_LEVEL_XP = 5;
 const XP_INCREASE_PER_LEVEL = 2;
 const KILL_POINTS = 10;
@@ -109,10 +113,13 @@ function setHudText(element: HTMLElement, value: string): void {
 export class GameScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Image;
   private wasd?: Record<'up' | 'down' | 'left' | 'right', Phaser.Input.Keyboard.Key>;
+  private arrows?: GameScene['wasd'];
+  private readonly hint = document.getElementById('controls-hint')!;
+  private hintSeen = false;
+  private skipFrame = false;
   private hitEffects!: HitEffects;
   private runBonuses = new RunBonuses();
   private bonusSlots: HTMLElement[] = [];
-  private pauseKey?: Phaser.Input.Keyboard.Key;
   private pauseButton!: HTMLButtonElement;
   private touchControls!: TouchControls;
   private buffEffects!: BuffEffects;
@@ -238,10 +245,16 @@ export class GameScene extends Phaser.Scene {
     this.bindHud();
     this.refreshHud();
     this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-    this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
+    this.cameras.main.startFollow(this.player, true, CAMERA_FOLLOW, CAMERA_FOLLOW);
     this.adjustCamera();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.adjustCamera, this);
+    const onVisibility = () => { this.skipFrame = true; };
+    document.addEventListener('visibilitychange', onVisibility);
+    document.addEventListener('keydown', this.onShortcut);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      document.removeEventListener('keydown', this.onShortcut);
+      document.removeEventListener('visibilitychange', onVisibility);
+      this.hint.hidden = true;
       this.scale.off(Phaser.Scale.Events.RESIZE, this.adjustCamera, this);
       this.removeOverlay();
       this.touchControls.destroy();
@@ -258,15 +271,10 @@ export class GameScene extends Phaser.Scene {
         right: Phaser.Input.Keyboard.KeyCodes.D,
       });
       this.wasd = keys as GameScene['wasd'];
-      const onNumber = (event: KeyboardEvent) => {
-        if (this.upgradeOpen && !event.repeat && /^[1-3]$/.test(event.key)) {
-          this.gameAudio.effect('click');
-          this.chooseUpgrade(Number(event.key) - 1);
-        }
-      };
-      this.input.keyboard.on('keydown', onNumber);
-      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.keyboard?.off('keydown', onNumber));
-      this.pauseKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.P);
+      const { UP, DOWN, LEFT, RIGHT } = Phaser.Input.Keyboard.KeyCodes;
+      this.arrows = this.input.keyboard.addKeys({
+        up: UP, down: DOWN, left: LEFT, right: RIGHT,
+      }, false) as GameScene['arrows'];
       this.input.keyboard.on('keydown-R', () => {
         if (this.gameOver) {
           this.gameAudio.effect('click');
@@ -282,6 +290,19 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private readonly onShortcut = (event: KeyboardEvent): void => {
+    if (!this.started || this.gameOver || event.repeat || event.isComposing ||
+        event.ctrlKey || event.altKey || event.metaKey) return;
+    if (this.upgradeOpen) {
+      const digit = /^(?:Digit|Numpad)([1-3])$/.exec(event.code)?.[1] ?? event.key;
+      if (/^[1-3]$/.test(digit)) {
+        this.overlay?.querySelectorAll<HTMLButtonElement>('.choices button')[Number(digit) - 1]?.click();
+      }
+    } else if (event.code === 'KeyP' || event.key.toLowerCase() === 'p') {
+      this.pauseButton.click();
+    }
+  };
+
   private adjustCamera(): void {
     const camera = this.cameras.main;
     const shortSide = Math.min(camera.width, camera.height);
@@ -294,16 +315,28 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
-    const pausePressed = this.pauseKey ? Phaser.Input.Keyboard.JustDown(this.pauseKey) : false;
-    if (!this.started || this.gameOver) return;
-    if (pausePressed && !this.upgradeOpen) {
-      this.gameAudio.effect('click');
-      this.togglePause();
+    if (!this.started || this.gameOver || this.paused || this.upgradeOpen || document.hidden) return;
+    if (this.skipFrame) {
+      this.skipFrame = false;
       return;
     }
-    if (this.paused) return;
-    if (this.upgradeOpen) return;
-    const step = Math.min(delta, 50);
+    // Сохраняем ход времени на медленных устройствах, но не догоняем долгие зависания.
+    const elapsed = Math.min(delta, MAX_FRAME_MS);
+    const steps = Math.ceil(elapsed / MAX_STEP_MS);
+    // Камера обновляется раз за кадр. Ниже 60 FPS учитываем пропущенные обновления.
+    const frames = Math.max(1, elapsed / (1000 / 60));
+    const follow = 1 - (1 - CAMERA_FOLLOW) ** frames;
+    this.cameras.main.setLerp(follow, follow);
+    for (let i = 0; i < steps; i++) {
+      this.advanceGame(elapsed / steps);
+      if (this.gameOver) return;
+      if (this.upgradeOpen) break;
+    }
+    this.refreshHud();
+    this.refreshPlayerEffects();
+  }
+
+  private advanceGame(step: number): void {
     this.survivedMs += step;
     this.regenerate(step);
     this.hitEffects.advance(step);
@@ -337,8 +370,6 @@ export class GameScene extends Phaser.Scene {
     if (!this.upgradeOpen) this.checkPlayerHits(shotHit);
     if (this.gameOver) return;
     if (!this.upgradeOpen) this.collectCoins();
-    this.refreshHud();
-    this.refreshPlayerEffects();
   }
 
   private advanceWaves(step: number): void {
@@ -649,6 +680,9 @@ export class GameScene extends Phaser.Scene {
     this.renderSlots();
     this.refreshHud();
     this.started = true;
+    try { this.hintSeen ||= localStorage.getItem(HINT_KEY) === '1'; } catch { /* До закрытия страницы. */ }
+    this.hint.classList.remove('leaving');
+    this.hint.hidden = this.hintSeen;
     this.phase = 1;
     this.runId = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     this.trackRun('game_start', { source });
@@ -698,8 +732,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private movePlayer(seconds: number): void {
-    let dx = Number(this.wasd?.right.isDown ?? false) - Number(this.wasd?.left.isDown ?? false);
-    let dy = Number(this.wasd?.down.isDown ?? false) - Number(this.wasd?.up.isDown ?? false);
+    const down = (key: 'left' | 'right' | 'up' | 'down') =>
+      Number(this.wasd?.[key].isDown || this.arrows?.[key].isDown || false);
+    let dx = down('right') - down('left');
+    let dy = down('down') - down('up');
     if (!dx && !dy) {
       dx = this.touchControls.direction.x;
       dy = this.touchControls.direction.y;
@@ -712,6 +748,11 @@ export class GameScene extends Phaser.Scene {
       this.player.setOrigin(0.34, 0.5);
     }
     if (dx || dy) {
+      if (!this.hintSeen) {
+        this.hintSeen = true;
+        this.hint.classList.add('leaving');
+        try { localStorage.setItem(HINT_KEY, '1'); } catch { /* До закрытия страницы. */ }
+      }
       const length = Math.hypot(dx, dy);
       if (length > 1) {
         dx /= length;

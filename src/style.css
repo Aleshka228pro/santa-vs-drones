@@ -189,6 +189,49 @@ body { overflow: hidden; }
   overflow: hidden;
 }
 
+#controls-hint {
+  position: absolute;
+  z-index: 1;
+  top: calc(50% + 58px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 10px 16px;
+  border-radius: 15px;
+  border: 1px solid #619cd6;
+  background: rgb(8 28 60 / 90%);
+  box-shadow: 0 4px 12px #03112d45;
+  text-align: center;
+  font-size: clamp(13px, 2vw, 15px);
+  line-height: 1.7;
+  pointer-events: none;
+  user-select: none;
+}
+#controls-hint b { display: block; }
+#controls-hint kbd {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #234c7a;
+  color: #fff;
+  font: bold 0.95em Arial, sans-serif;
+}
+#controls-hint span { color: #ffda79; }
+#controls-hint.leaving {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s 2.5s, visibility 0s 2.85s;
+}
+@media (pointer: coarse) {
+  #controls-hint .keyboard-hint { display: none; }
+}
+@media not all and (pointer: coarse) {
+  #controls-hint .touch-hint { display: none; }
+}
+@media (max-height: 420px) {
+  #controls-hint { top: auto; bottom: 4px; font-size: 12px; line-height: 1.45; padding: 5px 10px; }
+}
+
 #boss-hud {
   position: absolute;
   z-index: 1;

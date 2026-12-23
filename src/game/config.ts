@@ -10,6 +10,8 @@ export function createGame(parent: string): Phaser.Game {
     width: field.clientWidth,
     height: field.clientHeight,
     backgroundColor: '#0f172a',
+    // Длинные кадры разбивает сама сцена. Сглаживание Phaser теряет время при низком FPS.
+    fps: { smoothStep: false },
     scene: [GameScene],
     scale: {
       mode: Phaser.Scale.RESIZE,
