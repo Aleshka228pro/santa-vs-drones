@@ -4,8 +4,8 @@ export const BONUS_LIMIT = 5;
 export const bonuses = {
   armor: { name: 'Броня', step: 0.5, effect: 'к броне' },
   speed: { name: 'Скорость', step: 5, effect: 'к скорости полёта' },
-  damage: { name: 'Урон', step: 5, effect: 'к урону оружия' },
-  fireRate: { name: 'Скорострельность', step: 7, effect: 'к частоте выстрелов' },
+  damage: { name: 'Урон', step: 7, effect: 'к урону оружия' },
+  fireRate: { name: 'Скорострельность', step: 5, effect: 'к частоте выстрелов' },
   health: { name: 'Здоровье', step: 10, effect: 'к текущим и макс. ОЗ' },
 };
 export type BonusId = keyof typeof bonuses;

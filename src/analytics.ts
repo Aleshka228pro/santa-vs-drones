@@ -1,5 +1,5 @@
 const COUNTER_ID = 115225820;
-const GAME_VERSION = '0.5.3';
+const GAME_VERSION = '0.5.4';
 const CONSENT_KEY = 'santa-vs-drones-metrika';
 
 export type Goal = 'game_start' | 'phase_2_reached' | 'phase_3_reached'

@@ -18,6 +18,7 @@ import { Snowflake, snowflakeDamage, SNOWFLAKE_MAX_LEVEL } from './weapons/snowf
 import { MainMenu } from './MainMenu';
 import { GameAudio } from './GameAudio';
 import { Progress } from './progress';
+import { drawNightSky } from './nightSky';
 import { PLAYER_HIT_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from './world';
 
 const HIT_COOLDOWN_MS = 1000;
@@ -50,7 +51,6 @@ const HEAVY_DRONE_MAX_INTERVAL_MS = 18_000;
 const SANTA_SPRITE_WIDTH = 96;
 const SANTA_SPRITE_HEIGHT = 96;
 const REWARD_COINS = 20;
-const SKY_TILE_SIZE = 600;
 const MOBILE_SHORT_SIDE = 600;
 const MOBILE_MIN_ZOOM = 0.6;
 const MOBILE_MAX_ZOOM = 0.8;
@@ -422,35 +422,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   private drawBackground(): void {
-    // Одна текстура на все забеги вместо сотен отдельных объектов-звёзд.
-    const size = SKY_TILE_SIZE;
+    // Мягкому фону достаточно половины разрешения карты по каждой оси.
     if (!this.textures.exists('night-sky')) {
-      const texture = this.textures.createCanvas('night-sky', size, size);
+      const texture = this.textures.createCanvas('night-sky', WORLD_WIDTH / 2, WORLD_HEIGHT / 2);
       if (!texture) throw new Error('Sky texture is unavailable.');
-      const ctx = texture.getContext();
-      ctx.fillStyle = '#10233d';
-      ctx.fillRect(0, 0, size, size);
-      const random = new Phaser.Math.RandomDataGenerator(['winter']);
-      for (let i = 0; i < 32; i++) {
-        const x = random.between(6, size - 6), y = random.between(6, size - 6);
-        ctx.fillStyle = i % 5 === 0 ? '#99d6ff' : '#56789a';
-        ctx.beginPath();
-        ctx.arc(x, y, i % 5 === 0 ? 1.7 : 1, 0, 2 * Math.PI);
-        ctx.fill();
-        if (i % 10 === 0) {
-          ctx.fillStyle = '#75bbfa77';
-          ctx.fillRect(x - 5, y, 11, 1);
-          ctx.fillRect(x, y - 5, 1, 11);
-        }
-      }
+      drawNightSky(texture.getContext());
       texture.refresh();
     }
-    for (let y = 0; y < WORLD_HEIGHT; y += size) {
-      for (let x = 0; x < WORLD_WIDTH; x += size) {
-        this.add.image(x + size / 2, y + size / 2, 'night-sky')
-          .setFlip(x % (size * 2) === 0, y % (size * 2) === 0);
-      }
-    }
+    this.add.image(WORLD_WIDTH / 2, WORLD_HEIGHT / 2, 'night-sky')
+      .setDisplaySize(WORLD_WIDTH, WORLD_HEIGHT);
     this.add.rectangle(WORLD_WIDTH / 2, WORLD_HEIGHT / 2, WORLD_WIDTH - 4, WORLD_HEIGHT - 4, 0x10233d, 0)
       .setStrokeStyle(5, 0x80b8d3);
   }
